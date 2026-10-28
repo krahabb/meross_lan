@@ -13,6 +13,7 @@ from custom_components.meross_lan.merossclient.protocol import (
     const as mc,
     namespaces as mn,
 )
+from custom_components.meross_lan.schedule_sync import ScheduleHelperSelect
 
 from tests.entities import EntityComponentTest
 
@@ -23,8 +24,8 @@ class EntityTest(EntityComponentTest):
 
     DIGEST_ENTITIES = {
         mc.KEY_THERMOSTAT: {
-            mc.KEY_MODE: [climate.MtsClimate.TrackSensorSelect],
-            mc.KEY_MODEB: [climate.MtsClimate.TrackSensorSelect],
+            mc.KEY_MODE: [climate.MtsClimate.TrackSensorSelect, ScheduleHelperSelect],
+            mc.KEY_MODEB: [climate.MtsClimate.TrackSensorSelect, ScheduleHelperSelect],
         },
         mc.KEY_SPRAY: [spray.Spray],
         mc.KEY_DIFFUSER: {mc.KEY_SPRAY: [diffuser.DiffuserSpray]},
@@ -40,13 +41,18 @@ class EntityTest(EntityComponentTest):
             ms600.SelectParser,  # sensitivity
         ],
         mn_t.Appliance_Control_Thermostat_HoldAction: [MtsHoldAction],
-        mn_t.Appliance_Control_Thermostat_ModeC: [climate.MtsClimate.TrackSensorSelect],
+        mn_t.Appliance_Control_Thermostat_ModeC: [
+            climate.MtsClimate.TrackSensorSelect,
+            ScheduleHelperSelect,
+        ],
         mn.Appliance_System_LedMode: [misc.LedMode],
     }
     HUB_SUBDEVICES_ENTITIES = {
-        mc.TYPE_MTS100: {None: [climate.MtsClimate.TrackSensorSelect]},
+        mc.TYPE_MTS100: {
+            None: [climate.MtsClimate.TrackSensorSelect, ScheduleHelperSelect]
+        },
         mc.TYPE_MTS150: {
-            None: [climate.MtsClimate.TrackSensorSelect],
+            None: [climate.MtsClimate.TrackSensorSelect, ScheduleHelperSelect],
             mn_h.Appliance_Hub_Mts100_Config: [mts150.PidGradeSelect],
         },
         mc.KEY_TEMPHUMI: {
