@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING, override
 from ... import const as mlc
 from ...binary_sensor import BinarySensorParser
 from ...climate import MtsClimate
-from ...merossclient.device.handler import NamespaceHandler
+from ...merossclient.device.handler import MappingParser
 from ...merossclient.protocol import const as mc, namespaces as mn
 from ...merossclient.protocol.namespaces import thermostat as mn_t
 from ...number import NumberParser
@@ -15,7 +15,6 @@ from ..misc import DeviceCfgParser
 if TYPE_CHECKING:
     from typing import Any, Callable, ClassVar, Final, Unpack
 
-    from ...helpers.device import Device
     from ...merossclient.protocol import types as mt
     from .mts200 import Mts200Climate
 
@@ -31,37 +30,31 @@ class ScreenBrightnessNumber(NumberParser):
     _attr_native_step = 12.5
 
 
-class ScreenBrightnessNamespaceHandler(NamespaceHandler):
-    """
-    This ns only appears with thermostats so far.. so we put it here but it could
-    nevertheless live in its own module (or in 'misc' maybe)
+class ScreenBrightness(MappingParser):
+    """Appliance.Control.Screen.Brightness (thermostats so far):
+    {"brightness": [{"channel": 0, "operation": 100, "standby": 12, "standbyView": 2}]}
+    - standbyView (mts215b): streamlined (simplified) display view while in standby (1: on, 2: off)
     """
 
-    ENTITY_DEFS = {
-        key: ScreenBrightnessNumber.DEF(
-            entity_key=f"screenbrightness_{key}",
-            key_value=ScreenBrightnessNumber.KeyValue(key),
-            name=f"Screen brightness ({key})",
-        )
-        for key in (mc.KEY_OPERATION, mc.KEY_STANDBY)
+    HANDLER_CHANNELS = (0,)
+
+    _INIT_parser_defs = {
+        mc.KEY_OPERATION: ScreenBrightnessNumber.DEF(
+            # entity_key kept for unique_id compatibility
+            entity_key=f"screenbrightness_{mc.KEY_OPERATION}",
+            name=f"Screen brightness ({mc.KEY_OPERATION})",
+        ),
+        mc.KEY_STANDBY: ScreenBrightnessNumber.DEF(
+            # entity_key kept for unique_id compatibility
+            entity_key=f"screenbrightness_{mc.KEY_STANDBY}",
+            name=f"Screen brightness ({mc.KEY_STANDBY})",
+        ),
+        mc.KEY_STANDBYVIEW: SwitchParser.DEF(
+            value_on=1,
+            value_off=2,
+            icon="mdi:monitor-dashboard",
+        ),
     }
-
-    def __init__(
-        self,
-        ns: "mn.Namespace",
-        device: "Device",
-        /,
-        **kwargs: "Unpack[NamespaceHandler.Args]",
-    ):
-        NamespaceHandler.__init__(self, ns, device, **kwargs)
-        index = mn.IndexType.channel.get(0)
-        device_info = device.get_device_entry_info(0)
-        self.register_parsers(
-            *(
-                entity_def(0, device, ns=ns, index=index, device_info=device_info)
-                for entity_def in self.ENTITY_DEFS.values()
-            )
-        )
 
 
 class MtsCommonTemperatureNumber(NumberParser):
@@ -250,6 +243,19 @@ class MtsWindowOpened(BinarySensorParser):
     _attr_device_class = BinarySensorParser.DeviceClass.WINDOW
 
 
+class MtsWindowOpenedParser(MappingParser):
+    """Appliance.Control.Thermostat.WindowOpened:
+    {"windowOpened": [{"channel": 0, "status": 0, "detect": 1, "lmTime": 1794077090}]}
+    - status: window open state
+    - detect (mts215b): open window detection enabled
+    """
+
+    _INIT_parser_defs = {
+        mc.KEY_STATUS: MtsWindowOpened,
+        mc.KEY_DETECT: SwitchParser.DEF(icon="mdi:window-open-variant"),
+    }
+
+
 class MtsExternalSensorSwitch(SwitchParser):
     # External sensor mode: use internal(0) vs external(1) sensor as temperature loopback.
 
@@ -359,11 +365,30 @@ class MtsThermostatClimate(MtsClimate):
 
     class AdjustNumber(MtsCommonTemperatureNumber):
         """
-        Adjust temperature readings for mts200 and mts960.
+        Adjust temperature (and humidity when available) readings for mts200, mts300 and mts960.
         Manages Appliance.Control.Thermostat.Calibration:
         {"channel":0,"value":0 "min":-80,"max":80,"lmTime":1697010767} - mts200
+        {"channel":0,"value":0,"humiValue":0,"min":-100,"max":100,"lmTime":1794077077} - mts215b
         {"channel":0,"value":-270,"min":-2000,"max":2000} - mts960
         """
+
+        class AdjustHumidityNumber(NumberParser):
+            """Humidity calibration ('humiValue', %×10). The payload doesn't carry
+            min/max for humidity: the default range (±20%, whole steps) is the one used
+            in the Meross app.
+            """
+
+            _INIT_entity_key = "calibration_humidity"
+            _INIT_key_value = NumberParser.KeyValue(mc.KEY_HUMIVALUE)
+            _INIT_device_scale = 10
+
+            _attr_device_class = NumberParser.DeviceClass.HUMIDITY
+            _attr_native_max_value = 20
+            _attr_native_min_value = -20
+            _attr_native_step = 1
+
+        if TYPE_CHECKING:
+            number_calibration_humi: AdjustHumidityNumber | None
 
         _INIT_ns = mn_t.Appliance_Control_Thermostat_Calibration
 
@@ -372,3 +397,22 @@ class MtsThermostatClimate(MtsClimate):
         _attr_native_max_value = 8
         _attr_native_min_value = -8
         _attr_native_step = 0.1
+
+        __slots__ = ("number_calibration_humi",)
+
+        def __init__(self, *args, **kwargs):
+            self.number_calibration_humi = None
+            MtsCommonTemperatureNumber.__init__(self, *args, **kwargs)
+
+        @override
+        def __call__(self, payload: "mt.thermostat.Calibration_C", /):
+            # 'humiValue' is only carried by some devices (i.e. mts215b, mts300)
+            if mc.KEY_HUMIVALUE in payload:
+                humidity = payload[mc.KEY_HUMIVALUE]  # type: ignore
+                if self.number_calibration_humi is not None:
+                    self.number_calibration_humi.update_device_value(humidity)
+                else:
+                    self.number_calibration_humi = self.AdjustHumidityNumber(
+                        self, ns=self.ns, ns_value=humidity
+                    )
+            MtsCommonTemperatureNumber.__call__(self, payload)

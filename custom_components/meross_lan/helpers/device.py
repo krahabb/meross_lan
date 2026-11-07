@@ -366,7 +366,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             ".devices.ms600.PresenceConfigParser"
         ),
         mn.Appliance_Control_Screen_Brightness: NamespaceHandler.Factory(
-            ".devices.thermostat.ScreenBrightnessNamespaceHandler"
+            ".devices.thermostat.ScreenBrightness"
         ),
         mn.Appliance_Control_Spray: NamespaceHandler.Factory(".devices.spray.Spray"),
         mn.Appliance_Control_TempUnit: NamespaceHandler.Factory(
@@ -418,7 +418,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             ".devices.thermostat.MtsSummerMode"
         ),
         mn.thermostat.Appliance_Control_Thermostat_WindowOpened: NamespaceHandler.Factory(
-            ".devices.thermostat.MtsWindowOpened"
+            ".devices.thermostat.MtsWindowOpenedParser"
         ),
         # GarageDoor ns order mattters: MultipleConfig needs to be before Config and State (as last) will definitely use them
         mn.Appliance_GarageDoor_MultipleConfig: NamespaceHandler.Factory(
