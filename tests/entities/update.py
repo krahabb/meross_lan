@@ -1,8 +1,7 @@
 from homeassistant.components import update as hauc
 
-from custom_components.meross_lan.update import UpdateEntity
 from custom_components.meross_lan.merossclient.cloudapi import LatestVersionType
-
+from custom_components.meross_lan.update import UpdateEntity
 
 from tests.entities import EntityComponentTest
 
@@ -15,7 +14,7 @@ class EntityTest(EntityComponentTest):
     # those when linked to a Meross cloud profile.
 
     # DEVICE_ENTITIES = [UpdateEntity]
-    # HUB_SUBDEVICES_ENTITIES = {None: [UpdateEntity]}
+    # HUB_SUBDEVICES_ENTITIES = {None: {None: [UpdateEntity]}}
 
     async def async_test_each_callback(self, entity: UpdateEntity):
         if not entity.device.is_connected:
