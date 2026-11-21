@@ -92,12 +92,7 @@ if TYPE_CHECKING:
         MerossMessage,
         MerossResponse,
     )
-    from emulator import (
-        Emulator,
-        EmulatorDescriptor,
-        EmulatorBuildArgs,
-        build_emulator_kwargs,
-    )
+    from emulator import Emulator, build_emulator_kwargs
 
 LOGGER = logging.getLogger("meross_lan.tests")
 
