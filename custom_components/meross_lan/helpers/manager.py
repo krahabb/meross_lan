@@ -102,7 +102,6 @@ class ConfigEntryManager(logging.Loggable):
             bool
         ]  # BEWARE: this property could mixin with AbstractClient in Device
         """Indicates if the manager is 'online' i.e. active (connected to device/cloud)."""
-        _issues: set[str]  # BEWARE: on demand attribute
         _trace_file: io.TextIOWrapper | None
         _trace_future: asyncio.Future | None
         _trace_data: list | None
@@ -129,7 +128,6 @@ class ConfigEntryManager(logging.Loggable):
         "added_entities",
         "logger",
         "is_connected",
-        "_issues",
         "_trace_file",
         "_trace_future",
         "_trace_data",
@@ -364,12 +362,9 @@ class ConfigEntryManager(logging.Loggable):
         translation_placeholders: dict[str, str] | None = None,
     ):
         issue_id = f"{issue_key}.{self.id}.{issue_subkey}"
-        try:
-            issues = self._issues
-            if issue_id in issues:
-                return
-        except AttributeError:
-            issues = self._issues = set()
+        ir = self.parent.issue_registry
+        if ir.async_get_issue(mlc.DOMAIN, issue_id):
+            return
         kwargs = (
             {"config_entry_id": self.config_entry.entry_id}
             if mlc.HA_VERSION >= (2026, 11)
@@ -386,18 +381,11 @@ class ConfigEntryManager(logging.Loggable):
             translation_placeholders=translation_placeholders,
             **kwargs,
         )
-        issues.add(issue_id)
-
-    def remove_issue_id(self, issue_id: str, /):
-        try:
-            self._issues.remove(issue_id)
-            self.parent.issue_registry.async_delete(mlc.DOMAIN, issue_id)
-        except (AttributeError, KeyError):
-            # either no _issues attr or issue_id not in set
-            return
 
     def remove_issue(self, issue_key: str, issue_subkey: str = "", /):
-        self.remove_issue_id(f"{issue_key}.{self.id}.{issue_subkey}")
+        self.parent.issue_registry.async_delete(
+            mlc.DOMAIN, f"{issue_key}.{self.id}.{issue_subkey}"
+        )
 
     def create_notification(
         self,
