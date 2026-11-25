@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryError
 
 from .helpers import (
     ConfigEntryType,
@@ -77,8 +77,6 @@ async def async_setup_entry(
                 raise ConfigEntryError from error
 
         case (ConfigEntryType.HUB, _):
-            if not await api.mqttconnection.async_connect():
-                raise ConfigEntryNotReady("MQTT unavailable")
             await api.async_setup_entry(hass, config_entry)
             return True
 
