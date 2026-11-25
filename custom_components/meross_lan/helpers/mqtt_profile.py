@@ -436,16 +436,6 @@ class MQTTConnection(AbstractMQTTConnection):
         if not self.sensor_connection:
             ConnectionSensor(self)
 
-    def entry_update_listener(self, profile: "MQTTProfile"):
-        """Called by the ApiProfile to propagate config changes"""
-        self.configure_logger()
-        if self.sensor_connection:
-            self.sensor_connection.configure_logger()
-
-        self.allow_publish = profile.allow_mqtt_publish
-        self.rl_rate = profile.rl_rate  # type: ignore[assignment]
-        self.rl_window_size = profile.rl_window_size  # type: ignore[assignment]
-
     def attach(self, device: "Device", /):
         client = MQTTConnection.Client(self, device, uuid=device.id, key=device.key)
         device.add_client(client)
@@ -555,11 +545,6 @@ class MQTTProfile(ConfigEntryManager):
         for device in tuple(self.linkeddevices.values()):
             self.unlink(device)
         await ConfigEntryManager.async_shutdown(self)
-
-    async def entry_update_listener(self, hass, config_entry: "ConfigEntry"):
-        await ConfigEntryManager.entry_update_listener(self, hass, config_entry)
-        for mqttconnection in self.mqttconnections.values():
-            mqttconnection.entry_update_listener(self)
 
     async def async_create_diagnostic_entities(self):
         await ConfigEntryManager.async_create_diagnostic_entities(self)

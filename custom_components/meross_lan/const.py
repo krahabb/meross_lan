@@ -122,7 +122,7 @@ CONF_POLLING_PERIOD_DEFAULT: Final = 30
 # enable/disable Appliance.Control.Multiple
 CONF_DISABLE_MULTIPLE: Final = "disable_multiple"
 # this is a 'fake' conf used to force-flush
-CONF_TIMESTAMP: Final = mc.KEY_TIMESTAMP
+CONF_TIMESTAMP: Final = mc.KEY_TIMESTAMP  # deprecated
 
 
 class DeviceConfigTypeMinimal(ManagerConfigType):

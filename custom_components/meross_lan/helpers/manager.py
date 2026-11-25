@@ -105,7 +105,6 @@ class ConfigEntryManager(logging.Loggable):
         _trace_file: io.TextIOWrapper | None
         _trace_future: asyncio.Future | None
         _trace_data: list | None
-        _entry_update_listener_unsub: CALLBACK_TYPE
 
         class Args(logging.Loggable.Args):
             pass
@@ -131,7 +130,6 @@ class ConfigEntryManager(logging.Loggable):
         "_trace_file",
         "_trace_future",
         "_trace_data",
-        "_entry_update_listener_unsub",
     )
 
     def __init__(
@@ -253,9 +251,6 @@ class ConfigEntryManager(logging.Loggable):
             config_entry, set(entity.PLATFORM for entity in self.entities_iterable)
         )
         self.added_entities = {}
-        self._entry_update_listener_unsub = config_entry.add_update_listener(
-            self.entry_update_listener
-        )
         # create diagnostics after platform loading since Diagnostic entities are always
         # dynamically registering themselves
         if self.config.get(CONF_CREATE_DIAGNOSTIC_ENTITIES):
@@ -269,8 +264,6 @@ class ConfigEntryManager(logging.Loggable):
         ):
             return False
         try:
-            self._entry_update_listener_unsub()
-            del self._entry_update_listener_unsub
             await self.async_shutdown()
             self.platforms.clear()
             self.added_entities = None
@@ -290,30 +283,6 @@ class ConfigEntryManager(logging.Loggable):
             self.parent.config_entries.async_schedule_reload,
             self.config_entry.entry_id,
         )
-
-    async def entry_update_listener(
-        self, hass: "HomeAssistant", config_entry: "ConfigEntry", /
-    ):
-        old_config = self.config
-        config = self.config = config_entry.data  # type: ignore[assignment]
-        self.key = config.get(CONF_KEY) or ""
-        self.obfuscate = config.get(CONF_OBFUSCATE, True)
-        self.configure_logger()
-        if self.isEnabledFor(self.VERBOSE):
-            args = (old_config, config)
-            self.logger._log(
-                self.VERBOSE,
-                "Config updated: old=%s new=%s",
-                (
-                    tuple(str(OBFUSCATE_DICT(_c)) for _c in args)
-                    if self.obfuscate
-                    else args
-                ),
-            )
-        if config.get(CONF_CREATE_DIAGNOSTIC_ENTITIES):
-            await self.async_create_diagnostic_entities()
-        else:
-            await self.async_destroy_diagnostic_entities()
 
     async def async_create_diagnostic_entities(self, /):
         """Dynamically create some diagnostic entities depending on configuration"""

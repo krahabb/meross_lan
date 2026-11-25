@@ -849,32 +849,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         return device_info
 
     # interface: ConfigEntryManager
-    async def entry_update_listener(
-        self, hass: "HomeAssistant", config_entry: "ConfigEntry"
-    ):
-        # TODO: remove hot-stage updating and always fully reload
-        # removing this feature overall will greatly simplify the whole code base
-        # and avoid possible re-entrance issues
-        ability_old = self.descriptor.ability
-        self.descriptor.update(config_entry.data[mc.KEY_PAYLOAD])
-        ability_new = self.descriptor.ability
-        if ability_old != ability_new:
-            # too hard to keep-up..reinit the device
-            ability_old = ability_old.keys()
-            ability_new = ability_new.keys()
-            self.log(
-                self.WARNING,
-                "Scheduled device configuration reload since the abilities changed (added:%s - removed:%s)",
-                str(ability_new - ability_old),
-                str(ability_old - ability_new),
-            )
-            self.schedule_reload()
-            return
-
-        await ConfigEntryManager.entry_update_listener(self, hass, config_entry)
-        self._update_config()
-        self.start()
-
+    @override
     async def async_create_diagnostic_entities(self, /):
         abilities = iter(self.descriptor.ability)
         try:
@@ -891,6 +866,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
 
         await ConfigEntryManager.async_create_diagnostic_entities(self)
 
+    @override
     async def async_destroy_diagnostic_entities(self, /):
         for nh in self.ns_handlers.values():
             if nh.handler == self._handle_diagnostic_handler:
@@ -1273,28 +1249,40 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         We generally update self.descriptor.all whenever we process NS_ALL
         while abilities are never updated in descriptor this way.
         When we need to flush the updated NS_ALL we also try refresh the NS_ABILITY
-        from the device so that the subsequent entry_update_listener has a chance
-        to detect if those changed too and eventually reload the device entry.
-        This is in order to detect 'abilities' changes even on the OptionFlow
-        execution which independently queries the device itself.
         """
-        with self.exception_warning("_async_entry_update"):
-            data = dict(self.config_entry.data)
-            data[mlc.CONF_TIMESTAMP] = self.time()  # force ConfigEntry update..
-            data[mlc.CONF_PAYLOAD][mc.KEY_ALL] = self.descriptor.all
-            if query_abilities:
-                # fw update or whatever might have modified the device abilities.
-                # we refresh the abilities list before saving the new config_entry
-                data[mlc.CONF_PAYLOAD][mc.KEY_ABILITY] = (
+        device_config = self.config.copy()
+        device_config[mlc.CONF_PAYLOAD][mc.KEY_ALL] = self.descriptor.all
+        if query_abilities:
+            try:
+                device_config[mlc.CONF_PAYLOAD][mc.KEY_ABILITY] = ability_new = (
                     await self.async_request(
                         *mn.Appliance_System_Ability.request_default
                     )
                 ).payload[mc.KEY_ABILITY]
-                # Our entry_update_listener will detect and trigger a reload if needed.
-            self.parent.config_entries.async_update_entry(self.config_entry, data=data)
-
-        # we also take the time to sync our tz to the device timezone
-        await self._async_init_zoneinfo()
+                query_abilities = self.descriptor.ability != ability_new
+            except Exception as e:
+                self.log_exception(
+                    self.WARNING,
+                    e,
+                    "_async_entry_update: failed to query abilities",
+                )
+                query_abilities = False
+        self.parent.config_entries.async_update_entry(
+            self.config_entry, data=device_config
+        )
+        if query_abilities:
+            # too hard to keep-up..reinit the device
+            ability_old = self.descriptor.ability.keys()
+            ability_new = ability_new.keys()
+            self.log(
+                self.WARNING,
+                "Scheduled device configuration reload since the abilities changed (added:%s - removed:%s)",
+                str(ability_new - ability_old),
+                str(ability_old - ability_new),
+            )
+            self.schedule_reload()
+        else:
+            await self._async_init_zoneinfo()
 
     async def async_handle_request_multiple(
         self, requests: "Iterable[MerossRequestType]"

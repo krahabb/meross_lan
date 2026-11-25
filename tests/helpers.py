@@ -914,7 +914,7 @@ class DeviceContext(ConfigEntryMocker):
         await self.emulator_context.__aenter__()
         await super().__aenter__()
         if self.auto_poll:
-            await self.perform_coldstart()
+            await self.async_coldstart()
         return self
 
     async def __aexit__(self, exc_type, exc_value: BaseException | None, traceback):
@@ -925,7 +925,7 @@ class DeviceContext(ConfigEntryMocker):
             if exc_value:
                 exc_value.args = (*exc_value.args, self.emulator.uuid)
 
-    async def perform_coldstart(self):
+    async def async_coldstart(self):
         """
         to be called after setting up a device (context) to actually
         execute the cold-start polling sequence.
@@ -973,7 +973,7 @@ class DeviceContext(ConfigEntryMocker):
         # perform the reload task after RELOAD_AFTER_UPDATE_DELAY
         await self.time_mock.async_tick(timedelta(seconds=ce.RELOAD_AFTER_UPDATE_DELAY))
         # (re)online the device
-        return await self.perform_coldstart()
+        return await self.async_coldstart()
 
     async def async_poll_single(self):
         """Advances the time mocker up to the next polling cycle and executes it."""
@@ -1000,6 +1000,24 @@ class DeviceContext(ConfigEntryMocker):
         while dt_now < timeout:
             await self.async_poll_single()
             dt_now = self.time_mock()
+
+    async def async_assert_reloaded(self, device: "Device"):
+        """Checks an 'old' instance is not valid anymore and a new device has been created
+        following a config_entry reload (for example after an entity enable/disable)."""
+        await self.hass.async_block_till_done()
+        assert self.config_entry_loaded
+        newdevice = await self.async_coldstart()
+        assert newdevice is not device, f"Device {device} was not reloaded"
+        return newdevice
+
+    async def async_assert_not_reloaded(self, device: "Device"):
+        """Checks an 'old' instance is not valid anymore and a new device has been created
+        following a config_entry reload (for example after an entity enable/disable)."""
+        await self.hass.async_block_till_done()
+        assert (
+            self.config_entry_loaded
+        ), f"Config entry {self.config_entry_id} is not loaded"
+        assert self.device is device, f"Device {device} was reloaded"
 
     def dump_ns_handlers(self):
         return
