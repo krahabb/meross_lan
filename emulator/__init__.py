@@ -18,7 +18,6 @@ from dataclasses import dataclass
 import os
 from typing import TYPE_CHECKING
 
-
 from aiohttp import web
 
 # This import is tricky since importlib will initialize
@@ -55,10 +54,13 @@ from aiohttp import web
 from .mixins import Emulator, EmulatorDescriptor, mc, mn
 
 if TYPE_CHECKING:
-    from typing import Iterable, Unpack
+    from typing import Iterable, NotRequired, Unpack
 
     class build_emulator_kwargs(Emulator.Args, EmulatorDescriptor.Args):
         pass
+
+    class build_emulators_kwargs(build_emulator_kwargs):
+        included_uuid: NotRequired[Iterable[str]]
 
 
 def build_emulator(tracefile, **kwargs: Unpack[build_emulator_kwargs]) -> Emulator:
@@ -143,9 +145,7 @@ class EmulatorBuildArgs:
 
 def scan_emulators(
     tracespath: str,
-    *,
-    included_uuid: Iterable[str] | None = None,
-    **kwargs: Unpack[build_emulator_kwargs],
+    **kwargs: Unpack[build_emulators_kwargs],
 ):
     """
     Scans 'tracespath' directory for supported files and returns emulator build arguments ready to be used
@@ -158,6 +158,7 @@ def scan_emulators(
     """
     uuid = kwargs.get("uuid") or Emulator.DEFAULT_UUID
     uuidsub = 0
+    included_uuid = kwargs.pop("included_uuid", None)
     for f in os.listdir(tracespath):
         fullpath = os.path.join(tracespath, f)
         # expect only valid csv or json files
@@ -193,18 +194,14 @@ def scan_emulators(
 
 def build_emulators(
     tracespath: str,
-    *,
-    included_uuid: Iterable[str] | None = None,
-    **kwargs: Unpack[build_emulator_kwargs],
+    **kwargs: Unpack[build_emulators_kwargs],
 ):
     """
     Returns a generator for emulators as discovered by scan_emulators.
     """
     return (
         build_emulator(build_args.trace_path, **build_args.kwargs)
-        for build_args in scan_emulators(
-            tracespath, included_uuid=included_uuid, **kwargs
-        )
+        for build_args in scan_emulators(tracespath, **kwargs)
     )
 
 

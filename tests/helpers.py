@@ -92,7 +92,7 @@ if TYPE_CHECKING:
         MerossMessage,
         MerossResponse,
     )
-    from emulator import Emulator, build_emulator_kwargs
+    from emulator import Emulator, build_emulator_kwargs, build_emulators_kwargs
 
 LOGGER = logging.getLogger("meross_lan.tests")
 
@@ -672,10 +672,7 @@ class ProfileEntryMocker(ConfigEntryMocker):
     def __init__(
         self, request: "FixtureRequest", hass: "HomeAssistant", **kwargs: "Unpack[Args]"
     ):
-        if "data" in kwargs:
-            data = kwargs["data"]
-        else:
-            kwargs["data"] = data = tc.MOCK_PROFILE_CONFIG
+        data = kwargs.setdefault("data", tc.MOCK_PROFILE_CONFIG)
         super().__init__(
             request,
             hass,
@@ -707,14 +704,17 @@ def build_emulator_for_profile(
     Specifying a 'model' will try to match a suitable deviceType
     in the stored profile else it will just default
     """
-    userid = profile_config[mc.KEY_USERID_]
+
     emulator_kwargs: build_emulator_kwargs = {
         "key": profile_config[mc.KEY_KEY],
         "uuid": device_id,
-        "userId": int(userid),
+        "userId": int(profile_config[mc.KEY_USERID_]),
+        "broker": profile_config.get(mc.KEY_MQTTDOMAIN, tc.MOCK_PROFILE_MQTTDOMAIN_1),
     }
 
-    cloudprofiledata = tc.MOCK_PROFILE_STORAGE.get(f"{mlc.DOMAIN}.profile.{userid}")
+    cloudprofiledata = tc.MOCK_PROFILE_STORAGE.get(
+        f"{mlc.DOMAIN}.profile.{profile_config[mc.KEY_USERID_]}"
+    )
     if cloudprofiledata:
         cloudprofiledata = cloudprofiledata["data"]
         device_info_dict = cloudprofiledata.get("deviceInfo")
@@ -772,22 +772,16 @@ def build_emulator_config_entry(
     return data
 
 
-def scan_emulators(included_uuid: "Iterable[str] | None" = None):
-    return emulator.scan_emulators(
-        tc.EMULATOR_TRACES_PATH,
-        key=tc.MOCK_KEY,
-        uuid=tc.MOCK_DEVICE_UUID,
-        included_uuid=included_uuid,
-    )
+def scan_emulators(**kwargs: Unpack[build_emulators_kwargs]):
+    kwargs.setdefault("key", tc.MOCK_KEY)
+    kwargs.setdefault("uuid", tc.MOCK_DEVICE_UUID)
+    return emulator.scan_emulators(tc.EMULATOR_TRACES_PATH, **kwargs)
 
 
-def build_emulators(included_uuid: "Iterable[str] | None" = None):
-    return emulator.build_emulators(
-        tc.EMULATOR_TRACES_PATH,
-        key=tc.MOCK_KEY,
-        uuid=tc.MOCK_DEVICE_UUID,
-        included_uuid=included_uuid,
-    )
+def build_emulators(**kwargs: Unpack[build_emulators_kwargs]):
+    kwargs.setdefault("key", tc.MOCK_KEY)
+    kwargs.setdefault("uuid", tc.MOCK_DEVICE_UUID)
+    return emulator.build_emulators(tc.EMULATOR_TRACES_PATH, **kwargs)
 
 
 class EmulatorContext(contextlib.AbstractAsyncContextManager):
