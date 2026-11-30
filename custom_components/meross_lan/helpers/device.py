@@ -158,6 +158,9 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                 # so it could rightly respond here. This shouldnt happen over MQTT
                 # since the device.id is being taken care of by the routing mechanism
                 if self.device.id != response.uuid:
+                    # TODO: clarify the log explaining about ip stealing due to DHCP or so..
+                    # also, we could try automatically fix this by inspecting configured devices and fixing
+                    # configuration or issue a repair..
                     self.device._process_uuid_mismatch(response.uuid, None)
                     raise MerossError(
                         f"Device UUID mismatch over HTTP (expected:{self.device.id} got:{response.uuid})"
@@ -1043,7 +1046,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                 "mqtt_connection": bool(self.mqtt),
                 "mqtt_connected": self.mqtt and self.mqtt.connection.is_connected,
                 "mqtt_publish": self.mqtt and self.mqtt.connection.can_request,
-                "mqtt_active": self.mqtt_active,
+                "mqtt_active": self.mqtt and self.mqtt.is_connected,
             },
             "namespace_handlers": {
                 nh.id: {
@@ -1109,8 +1112,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             self.device_response_size_min = message_size
             if message_size > self.device_response_size_max:
                 self.device_response_size_max = message_size
-        transport = client.TRANSPORT
-        self.log_message(message, Direction.RX, transport, self.last_rx_epoch)
+        self.log_message(message, Direction.RX, client.TRANSPORT, self.last_rx_epoch)
         message.check()
 
         # we'll use the device timestamp to 'align' our time to the device one

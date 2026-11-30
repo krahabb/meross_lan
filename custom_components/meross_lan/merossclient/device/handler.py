@@ -683,7 +683,7 @@ class NamespaceHandler(logging.Loggable):
         we like to re-query the full state (even on MQTT)
         """
         if (
-            self.parent.mqtt_active
+            ((mqtt := self.parent.mqtt) and mqtt.is_connected)
             and self.last_poll_epoch
             and (self.id.payload_psh or self.last_rx_push)
         ):
@@ -740,7 +740,7 @@ class NamespaceHandler(logging.Loggable):
         response buffer in one go and avoid all of this mess.
         """
         device = self.parent
-        if (device.mqtt_active and self.next_poll_epoch) or (
+        if (device.mqtt and device.mqtt.is_connected and self.next_poll_epoch) or (
             device.polling_epoch < self.next_poll_epoch
         ):
             return
@@ -837,7 +837,7 @@ class NamespaceHandler(logging.Loggable):
         NS_MULTIPLE, it will likely do more queries though but this is unlikely)
         """
         device = self.parent
-        if device.mqtt_active:
+        if device.mqtt and device.mqtt.is_connected:
             # on MQTT no need for updates since they're being PUSHed
             if not self.last_poll_epoch:
                 # just when onlining...

@@ -209,22 +209,6 @@ class AbstractMQTTConnection(AbstractClient):
             # we don't disconnect the parent connection since other clients might be using it
 
         @override
-        def on_connect(self):
-            super().on_connect()
-            try:
-                self.device.mqtt_active = True  # type: ignore[assignment]
-            except AttributeError:
-                pass
-
-        @override
-        def on_disconnect(self):
-            super().on_disconnect()
-            try:
-                self.device.mqtt_active = False  # type: ignore[assignment]
-            except AttributeError:
-                pass
-
-        @override
         def on_device_add(self, device: "Device"):
             """Called when a client is being added to a device (Device.add_client)."""
             uuid = device.descriptor.uuid
@@ -232,8 +216,6 @@ class AbstractMQTTConnection(AbstractClient):
             assert uuid not in self.connection._client_devices
             super().on_device_add(device)
             self.connection._client_devices[uuid] = device
-            if self.is_connected:
-                device.mqtt_active = True  # type: ignore[assignment]
 
         @override
         def on_device_remove(self, device: "Device"):
@@ -245,7 +227,6 @@ class AbstractMQTTConnection(AbstractClient):
                 _t for _t in self.connection._transactions.values() if _t.uuid == uuid
             ]:
                 mqtt_transaction.cancel()
-            device.mqtt_active = False  # type: ignore[assignment]
 
         @override
         async def async_request_raw(
@@ -256,10 +237,6 @@ class AbstractMQTTConnection(AbstractClient):
             try:
                 response = await self.connection.async_request_raw(request, **kwargs)
             except MerossTransportError as e:
-                # we consider a timeout a disconnection of the remote even if
-                # the MQTTConnection is alive (connected to broker)
-                if self.is_connected:
-                    self.on_disconnect()
                 raise MerossTransportError(self, request=request, uuid=self.uuid) from e
             if not self.is_connected:
                 self.on_connect()

@@ -126,10 +126,6 @@ class Device(PhysicalDevice):
         bluetooth: Final[BluetoothClient | None]
         http: Final[HttpClient | None]
         mqtt: Final[AbstractMQTTConnection.Client | None]
-        mqtt_active: Final[bool]
-        """MQTT application layer is fully connected i.e. we receive valid data from the remote end.
-        This attribute is a proxy for the actual MQTT client state (is_connected) and
-        need to be kept in sync (This is mostly accomplished in AbstractMQTTConnection.Client)."""
         _clients: Final[dict[Transport, AbstractClient]]
         clients: Final[Mapping[Transport, AbstractClient]]
         """clients can be useful for client classes to inspect the property without allowing any modification.
@@ -166,7 +162,6 @@ class Device(PhysicalDevice):
         "bluetooth",
         "http",
         "mqtt",
-        "mqtt_active",
         "_clients",
         "clients",
         "subdevices",
@@ -193,7 +188,6 @@ class Device(PhysicalDevice):
         self.bluetooth = None
         self.http = None
         self.mqtt = None
-        self.mqtt_active = False
         self._clients = {}
         self.clients = self._clients
         self.subdevices = {}
@@ -325,7 +319,6 @@ class Device(PhysicalDevice):
                 subdevice.on_disconnect()
         self.client = None  # type: ignore[assignment]
         self.transport = self.TRANSPORT  # type: ignore[assignment]
-        self.mqtt_active = False  # type: ignore[assignment]
 
     def _available_clients(self, /):
         client = self.client
