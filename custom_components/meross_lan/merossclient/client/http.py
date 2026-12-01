@@ -277,8 +277,6 @@ class HttpClient(AbstractClient):
             # Any exception here should be regarded as not really expected
             raise MerossTransportError(self, request=request) from e
 
-        if not self.is_connected:
-            self.on_connect()
         return self.on_rx_raw(response)
 
     @override

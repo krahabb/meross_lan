@@ -230,6 +230,8 @@ class AbstractClient(logging.Loggable):
         """Signals client message reception. This is called by default by on_rx_raw after parsing the
         raw message into a MerossMessage, but it could be called directly by transport implementations if needed.
         """
+        if not self.is_connected:
+            self.on_connect()
         self.last_rx_message = message
         self.last_rx_epoch = self.time()
         # By design: we only log when no rx_broadcast listeners are present
