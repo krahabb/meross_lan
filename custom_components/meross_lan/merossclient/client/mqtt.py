@@ -90,7 +90,6 @@ class AbstractMQTTConnection(AbstractClient):
         __slots__ = (
             "request",
             "connection",
-            "uuid",
             "client",
             "future",
             "cancel",
@@ -101,13 +100,11 @@ class AbstractMQTTConnection(AbstractClient):
             self,
             request: "MerossRequest",
             connection: "AbstractMQTTConnection",
-            uuid: str,
             client: "AbstractMQTTConnection.Client | None",
             /,
         ):
             self.request = request
             self.connection = connection
-            self.uuid = uuid
             self.client = client
             self.future = future = connection.loop.create_future()
             future.add_done_callback(self._done)
@@ -125,13 +122,14 @@ class AbstractMQTTConnection(AbstractClient):
             if future.cancelled():
                 connection = self.connection
                 request = self.request
+                client = self.client
                 connection.log(
                     connection.DEBUG,
                     "Cancelling mqtt transaction on %s %s (messageId:%s uuid:%s)",
                     request.method,
                     request.namespace,
                     request.messageid,
-                    uuid=self.uuid,
+                    uuid=(client and client.uuid) or request.uuid,
                 )
 
     class Client(AbstractClient):
@@ -239,7 +237,7 @@ class AbstractMQTTConnection(AbstractClient):
             self, request: "MerossRequest", /, **kwargs: "Unpack[RequestRawArgs]"
         ):
             self.on_tx(request)
-            kwargs["uuid"] = self.uuid
+            request.uuid = self.uuid
             try:
                 response = await self.connection.async_request_raw(
                     request, client=self, **kwargs
@@ -300,7 +298,7 @@ class AbstractMQTTConnection(AbstractClient):
             pass
 
         class RequestRawArgs(AbstractClient.RequestRawArgs):
-            uuid: str  # override
+            pass
 
         class RequestArgs(RequestRawArgs, AbstractClient.RequestArgs):
             pass
@@ -362,7 +360,9 @@ class AbstractMQTTConnection(AbstractClient):
     ):
         """
         Publish a message to the broker. This is the lowest level interface used to actually
-        send messages to the broker. This method doesn't perform application level transaction mgmt.
+        send messages to the broker to be relayed to target devices. This method doesn't perform
+        application level transaction mgmt.
+        The destination device uuid needs to be either set in kwargs or carried in the message itself (fallback).
         To actually request a reply message use the async_request... path.
         As for exceptions behaviour check AbstractClient.async_request_raw docs.
         When implementing, 'is_connected' and 'allow_publish' checks should be implemented to enforce code
@@ -390,7 +390,7 @@ class AbstractMQTTConnection(AbstractClient):
                 self.loop.time() + kwargs.get("timeout", self.timeout)
             ):
                 with AbstractMQTTConnection.Transaction(
-                    request, self, kwargs["uuid"], client
+                    request, self, client
                 ) as transaction:
                     await self.async_publish_raw(request, **kwargs)
                     return await transaction.future
@@ -611,7 +611,7 @@ class MQTTConnection(AbstractMQTTConnection):
                 self, "Publishing not allowed in configuration", request=message
             )
 
-        uuid = kwargs["uuid"]
+        uuid = kwargs.get("uuid", message.uuid)
         self.on_tx(message)
         if self.rl_rate:
             try:
