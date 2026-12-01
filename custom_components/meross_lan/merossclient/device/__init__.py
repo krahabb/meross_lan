@@ -804,6 +804,69 @@ class Device(PhysicalDevice):
         # else go with whatever transport: the device will reset it's configuration
         return await self.async_request(*mn.Appliance_Control_Unbind.request_default)
 
+    def _handle(self, message: MerossMessage, /):
+        # This is almost superseeded by direct NamespaceHandler request/dispatching
+        # it is left mainly for unsolicited MQTT received messages (mainly PUSH but
+        # sometimes others) handling and for NS_MULTIPLE dispatching
+        method = message.method
+        if method == mc.METHOD_GETACK:
+            pass
+        elif method == mc.METHOD_SETACK:
+            # SETACK generally doesn't carry any state/info so it is
+            # no use parsing..moreover, our callbacks system is full
+            # in place so we have no need to further process
+            return
+        elif method == mc.METHOD_ERROR:
+            if message.payload.get(mc.KEY_ERROR) == mc.ERROR_INVALIDKEY:
+                self.log(
+                    self.WARNING,
+                    "Key error: the configured device key is wrong",
+                    timeout=14400,
+                )
+            else:
+                self.log(
+                    self.WARNING,
+                    "Protocol error: namespace:%s payload:%s",
+                    message.namespace,
+                    _payload=message.payload,
+                    timeout=14400,
+                )
+            return
+
+        try:
+            # We could use self.get_handler_by_name here but this is
+            # more 'smart' since we can eventually add a grammar (mn.Namespace)
+            # on the fly by inspecting the received message in case the ns is
+            # not yet normalized.
+            nh = self.ns_handlers[message.namespace]  # type: ignore
+        except KeyError:
+            # we don't have an handler in place and this is typically due to
+            # PUSHES of unknown/unmanaged namespaces
+            namespace = message.namespace
+            if not namespace:
+                # this weird error appears in an ns_multiple response missing
+                # the expected namespace key for "Appliance.Control.Runtime"
+                self.log(
+                    self.WARNING,
+                    "Protocol error: received empty namespace (message: %s)",
+                    _message=message,
+                    timeout=14400,
+                )
+                return
+            # here the namespace might be unknown to our definitions (mn.Namespace)
+            # so we try, in case, to build a new one with good presets
+            nh = self.build_handler(
+                mn.NAMESPACES.get(namespace)
+                or mn.Namespace.from_message(namespace, method, message.payload)
+            )
+
+        if method == mc.METHOD_PUSH:
+            # we're saving for diagnostic purposes so we have knowledge of
+            # which data the device pushes asynchronously
+            nh.last_rx_push = message.payload
+
+        nh.handle(message, False)
+
     def _handle_Appliance_System_All(self, message: MerossMessage, /):
         descr = self.descriptor
         descr.update(message.payload)

@@ -148,48 +148,11 @@ class MQTTConnection(AbstractMQTTConnection):
     """
 
     class Client(AbstractMQTTConnection.Client):
-        """Implements  a 'soft' client for a single device over an MQTTConnection."""
 
         if TYPE_CHECKING:
             id: Final[HostAddress]  # type: ignore[override]
             device: Final[Device]  # type: ignore[override]
             connection: Final["MQTTConnection"]  # type: ignore[override]
-
-            class ConnectArgs(AbstractMQTTConnection.Client.ConnectArgs):
-                pass
-
-            class RequestRawArgs(AbstractMQTTConnection.Client.RequestRawArgs):
-                pass
-
-        __slots__ = ()
-
-        def __init__(
-            self,
-            connection: "MQTTConnection",
-            parent: "Loggable",
-            /,
-            uuid: str,
-            key: str,
-        ):
-            AbstractMQTTConnection.Client.__init__(
-                self,
-                connection.id,
-                parent,
-                connection=connection,
-                uuid=uuid,
-                key=key,
-                loop=connection.loop,
-            )
-
-        @override
-        def on_async_mqtt_message(self, message: "MerossMessage", /):
-            """Message processing entry point for MQTT (PUSH) messages."""
-            AbstractMQTTConnection.Client.on_async_mqtt_message(self, message)
-            device = self.device
-            if not device.is_connected:
-                device.on_connect()
-                device.polling_start()
-            device._handle(message)
 
     if TYPE_CHECKING:
 
@@ -437,7 +400,13 @@ class MQTTConnection(AbstractMQTTConnection):
             ConnectionSensor(self)
 
     def attach(self, device: "Device", /):
-        client = MQTTConnection.Client(self, device, uuid=device.id, key=device.key)
+        client = MQTTConnection.Client(
+            self.id,
+            device,
+            connection=self,
+            uuid=device.id,
+            key=device.key,
+        )
         device.add_client(client)
         return client
 

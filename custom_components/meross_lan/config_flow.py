@@ -225,9 +225,10 @@ class BaseFlow(ce.ConfigEntryBaseFlow if TYPE_CHECKING else object):
             for mqttconnection in await profile.get_or_create_mqttconnections(uuid):
                 # Just the first
                 return MQTTConnection.Client(
-                    mqttconnection,
+                    mqttconnection.id,
                     api,
                     uuid=uuid,
+                    connection=mqttconnection,
                     key=device_config.get(mlc.CONF_KEY) or "",
                 )
 
