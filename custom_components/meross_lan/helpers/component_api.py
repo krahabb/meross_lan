@@ -153,15 +153,10 @@ class HAMQTTConnection(MQTTConnection):
         **kwargs: "Unpack[HAMQTTConnection.RequestRawArgs]",
     ):
         if not self.is_connected:
-            raise MerossTransportError(
-                self, "Disconnected", request=message, uuid=kwargs["uuid"]
-            )
+            raise MerossTransportError(self, "Disconnected", request=message)
         if not self.allow_publish:
             raise MerossTransportError(
-                self,
-                "Publishing not allowed in configuration",
-                request=message,
-                uuid=kwargs["uuid"],
+                self, "Publishing not allowed in configuration", request=message
             )
 
         self.on_tx(message)
@@ -172,9 +167,7 @@ class HAMQTTConnection(MQTTConnection):
                 message.json,
             )
         except Exception as e:
-            raise MerossTransportError(
-                self, request=message, uuid=kwargs["uuid"]
-            ) from e
+            raise MerossTransportError(self, request=message) from e
         self.on_publish()
 
     # interface: self
