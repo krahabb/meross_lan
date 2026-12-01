@@ -163,7 +163,7 @@ class HAMQTTConnection(MQTTConnection):
         try:
             await mqtt.async_publish(
                 self.parent.hass,
-                mc.TOPIC_REQUEST.format(kwargs["uuid"]),
+                mc.TOPIC_REQUEST.format(kwargs.get("uuid", message.uuid)),
                 message.json,
             )
         except Exception as e:
@@ -224,13 +224,7 @@ class HAMQTTConnection(MQTTConnection):
         if message.method == mc.METHOD_SET:
             self.create_task(
                 self.async_publish_raw(
-                    MerossAckReply(
-                        message,
-                        {},
-                        key,
-                        mc.TOPIC_RESPONSE.format(uuid),
-                    ),
-                    uuid=uuid,
+                    MerossAckReply(message, {}, key, mc.TOPIC_RESPONSE.format(uuid))
                 ),
                 "._handle_Appliance_Control_Bind",
                 eager_start=True,
@@ -244,10 +238,7 @@ class HAMQTTConnection(MQTTConnection):
         # if not replied (see #346)
         if message.method == mc.METHOD_PUSH:
             self.create_task(
-                self.async_publish_raw(
-                    MerossPushReply(message, message.payload),
-                    uuid=message.uuid,
-                ),
+                self.async_publish_raw(MerossPushReply(message, message.payload)),
                 "._handle_Appliance_Control_ConsumptionConfig",
                 eager_start=True,
             )
@@ -265,8 +256,7 @@ class HAMQTTConnection(MQTTConnection):
                 self.async_publish_raw(
                     MerossPushReply(
                         message, {mc.KEY_CLOCK: {mc.KEY_TIMESTAMP: int(self.time())}}
-                    ),
-                    uuid=message.uuid,
+                    )
                 ),
                 "._handle_Appliance_System_Clock",
                 eager_start=True,
