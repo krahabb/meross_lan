@@ -245,7 +245,7 @@ class AbstractMQTTConnection(AbstractClient):
                     request, client=self, **kwargs
                 )
             except MerossTransportError as e:
-                raise MerossTransportError(self, request=request, uuid=self.uuid) from e
+                raise MerossTransportError(self, request=request) from e
             return self.on_rx(response)
 
         # interface: self
@@ -395,9 +395,7 @@ class AbstractMQTTConnection(AbstractClient):
                     await self.async_publish_raw(request, **kwargs)
                     return await transaction.future
         except Exception as e:
-            raise MerossTransportError(
-                self, request=request, uuid=kwargs["uuid"]
-            ) from e
+            raise MerossTransportError(self, request=request) from e
 
     @override
     def on_disconnect(self, /):
@@ -607,15 +605,10 @@ class MQTTConnection(AbstractMQTTConnection):
         **kwargs: "Unpack[RequestRawArgs]",
     ):
         if not self.is_connected:
-            raise MerossTransportError(
-                self, "Disconnected", request=message, uuid=kwargs["uuid"]
-            )
+            raise MerossTransportError(self, "Disconnected", request=message)
         if not self.allow_publish:
             raise MerossTransportError(
-                self,
-                "Publishing not allowed in configuration",
-                request=message,
-                uuid=kwargs["uuid"],
+                self, "Publishing not allowed in configuration", request=message
             )
 
         uuid = kwargs["uuid"]
@@ -652,11 +645,11 @@ class MQTTConnection(AbstractMQTTConnection):
                 message.json,
             )
         except Exception as e:
-            raise MerossTransportError(self, request=message, uuid=uuid) from e
+            raise MerossTransportError(self, request=message) from e
         else:
             if info.rc != mqtt.MQTT_ERR_SUCCESS:
                 raise MerossTransportError(
-                    self, mqtt.error_string(info.rc), request=message, uuid=uuid
+                    self, mqtt.error_string(info.rc), request=message
                 )
 
     # interface: self
