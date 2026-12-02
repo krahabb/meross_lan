@@ -144,9 +144,6 @@ async def test_entities(
         EntityComponentTest.digest = digest = descriptor.digest
         ishub = mc.KEY_HUB in digest
 
-        if not ishub:
-            return
-
         unexpected: list[str] = []
         unavailable: list[str] = []
         EntityComponentTest.expected_entity_types = expected = DEVICE_ENTITIES.copy()
