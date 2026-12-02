@@ -8,8 +8,13 @@ from functools import cached_property
 from typing import TYPE_CHECKING, final, overload, override
 
 from homeassistant.helpers import entity, restore_state
-from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 from homeassistant.helpers.entity_platform import async_get_current_platform
+
+try:
+    # HA 2026.12+: 'Undefined' sentinel (UNDEFINED/UndefinedType deprecated, removal in 2027.12)
+    from homeassistant.helpers.typing import Undefined as UNDEFINED
+except ImportError:
+    from homeassistant.helpers.typing import UNDEFINED
 
 from .. import const as mlc
 from ..merossclient.device import handler
@@ -255,7 +260,7 @@ class Entity(Loggable, entity.Entity if TYPE_CHECKING else object):
         self,
         device_class_name: str | None,
         platform_translations: dict[str, str],
-    ) -> str | UndefinedType | None:
+    ) -> "str | UNDEFINED | None":
         name = super()._name_internal(device_class_name, platform_translations)
         if (name is UNDEFINED) and (entity_key := self.entity_key):
             entity_key_split = entity_key.split("_")
