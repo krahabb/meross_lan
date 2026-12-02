@@ -23,9 +23,8 @@ class EntityTest(EntityComponentTest):
     }
 
     HUB_SUBDEVICES_ENTITIES = {
-        mc.TYPE_MTS100: [MtsSchedule],
-        mc.TYPE_MTS100V3: [MtsSchedule],
-        mc.TYPE_MTS150: [MtsSchedule],
+        mc.TYPE_MTS100: {None: [MtsSchedule]},
+        mc.TYPE_MTS150: {None: [MtsSchedule]},
     }
 
     async def async_test_each_callback(self, entity: MtsSchedule):

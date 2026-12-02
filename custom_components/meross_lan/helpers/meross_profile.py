@@ -232,33 +232,6 @@ class MerossProfile(MQTTProfile):
         await MQTTProfile.async_setup_entry(self, hass, config_entry)
 
     @override
-    async def entry_update_listener(self, hass, config_entry: "ConfigEntry"):
-        config: mlc.ProfileConfigType = config_entry.data  # type: ignore
-        self.remove_issue(mlc.ISSUE_CLOUD_TOKEN_EXPIRED)
-        curr_credentials = self.apiclient.credentials
-        if not curr_credentials or (
-            curr_credentials[mc.KEY_TOKEN] != config[mc.KEY_TOKEN]
-        ):
-            with self.exception_warning("updating CloudApiClient credentials"):
-                self.log(self.DEBUG, "Updating credentials with new token")
-                if curr_credentials:
-                    await self.apiclient.async_logout_safe()
-                self.apiclient.credentials = config
-                self._data[mc.KEY_TOKEN] = config[mc.KEY_TOKEN]
-                await self._store.async_save(self._data)
-
-        if self.config.get(mc.KEY_MQTTDOMAIN) != config.get(mc.KEY_MQTTDOMAIN):
-            self.schedule_reload()
-        else:
-            await MQTTProfile.entry_update_listener(self, hass, config_entry)
-            # the 'async_check_query_devices' will only occur if we didn't refresh
-            # on our polling schedule for whatever reason (invalid token -
-            # no connection - whatsoever) so, having a fresh token and likely
-            # good connectivity we're going to retrigger that
-            if self._need_query_device_info():
-                await self._async_query_device_info()
-
-    @override
     def get_logger_name(self) -> str:
         return f"profile_{self.loggable_profile_id(self.id)}"
 
@@ -330,6 +303,11 @@ class MerossProfile(MQTTProfile):
 
     @override
     def link(self, device: "Device"):
+        if device.key != self.key:
+            device.log(
+                device.WARNING,
+                "Configured device key is different than the Meross cloud profile provided: please check and fix",
+            )
         MQTTProfile.link(self, device)
         try:
             device.update_device_info(self._data[self.KEY_DEVICE_INFO][device.id], self)
@@ -485,16 +463,10 @@ class MerossProfile(MQTTProfile):
             # since it should still be pending...
             data[mc.KEY_TOKEN] = credentials[mc.KEY_TOKEN]
             self.log(self.INFO, "Meross api token was automatically refreshed")
-            profile_entry = self.parent.get_config_entry(f"profile.{self.id}")
-            if profile_entry:
-                # weird enough if this isnt true...
-                profile_config = dict(profile_entry.data)
-                profile_config.update(credentials)
-                # watchout: this will in turn call self.entry_update_listener
-                self.parent.config_entries.async_update_entry(
-                    profile_entry,
-                    data=profile_config,
-                )
+            self.parent.config_entries.async_update_entry(
+                self.config_entry,
+                data=self.config | credentials,
+            )
             return credentials
         except Exception as exception:
             self.log_exception(self.WARNING, exception, "Meross api token auto-refresh")

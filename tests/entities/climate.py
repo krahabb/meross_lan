@@ -68,9 +68,8 @@ class EntityTest(EntityComponentTest):
         mn_t.Appliance_Control_Thermostat_ModeC: [Mts300Climate],
     }
     HUB_SUBDEVICES_ENTITIES = {
-        mc.TYPE_MTS100: [mts100],
-        mc.TYPE_MTS100V3: [mts100],
-        mc.TYPE_MTS150: [mts150],
+        mc.TYPE_MTS100: {None: [mts100]},
+        mc.TYPE_MTS150: {None: [mts150]},
     }
 
     async def async_test_each_callback(self, entity: MtsClimate):

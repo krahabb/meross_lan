@@ -126,10 +126,6 @@ class Device(PhysicalDevice):
         bluetooth: Final[BluetoothClient | None]
         http: Final[HttpClient | None]
         mqtt: Final[AbstractMQTTConnection.Client | None]
-        mqtt_active: Final[bool]
-        """MQTT application layer is fully connected i.e. we receive valid data from the remote end.
-        This attribute is a proxy for the actual MQTT client state (is_connected) and
-        need to be kept in sync (This is mostly accomplished in AbstractMQTTConnection.Client)."""
         _clients: Final[dict[Transport, AbstractClient]]
         clients: Final[Mapping[Transport, AbstractClient]]
         """clients can be useful for client classes to inspect the property without allowing any modification.
@@ -166,7 +162,6 @@ class Device(PhysicalDevice):
         "bluetooth",
         "http",
         "mqtt",
-        "mqtt_active",
         "_clients",
         "clients",
         "subdevices",
@@ -193,7 +188,6 @@ class Device(PhysicalDevice):
         self.bluetooth = None
         self.http = None
         self.mqtt = None
-        self.mqtt_active = False
         self._clients = {}
         self.clients = self._clients
         self.subdevices = {}
@@ -325,7 +319,26 @@ class Device(PhysicalDevice):
                 subdevice.on_disconnect()
         self.client = None  # type: ignore[assignment]
         self.transport = self.TRANSPORT  # type: ignore[assignment]
-        self.mqtt_active = False  # type: ignore[assignment]
+
+    def _available_clients(self, /):
+        client = self.client
+        if client:
+            yield client
+            tryed_clients = [client]
+        else:
+            tryed_clients = []
+
+        while True:
+            for client in self._clients.values():
+                if (client in tryed_clients) or (not client.can_request):
+                    continue
+                yield client
+                tryed_clients.append(client)
+                break  # to 'while True' -> restart 'for client ...'
+            else:
+                break  # out of 'while True'
+
+        raise MerossTransportError(self, "No transport available to send the request")
 
     @override
     async def async_request(
@@ -340,6 +353,10 @@ class Device(PhysicalDevice):
         """
         # save a copy since any transport error might 'flip' self.client
         _client = self.client
+        # Track the most meaningful error to re-raise if every fall-back fails.
+        # This must be initialized here since the fall-back loop might skip every
+        # client (i.e. none 'can_request') leaving it otherwise unbound.
+        last_exception: Exception | None = None
         try:
             # We expect this to work most of the time, so we try it first without checking
             # for _client validity and catch any exception to trigger the fallback logic.
@@ -349,6 +366,7 @@ class Device(PhysicalDevice):
                 if len(self._clients) < 2:
                     raise
                 tryed_clients = {_client}
+                last_exception = e
                 self.log_exception(
                     self.DEBUG,
                     e,
@@ -357,10 +375,6 @@ class Device(PhysicalDevice):
                     _client,
                 )
             else:
-                if not self._clients:
-                    raise MerossTransportError(
-                        self, "No transport available to send the request"
-                    )
                 tryed_clients = set()
 
         while True:
@@ -378,14 +392,9 @@ class Device(PhysicalDevice):
             else:
                 break
 
-        # As last resort, since http connection state is optimistic and might have been excluded from trying
-        # we check if we should try it anyway
-        if (http_client := self._clients.get(Transport.HTTP)) and (
-            http_client not in tryed_clients
-        ):
-            return await http_client.async_request(*args, **kwargs)
-
-        raise last_exception  # type: ignore[unbound-variable]
+        raise last_exception or MerossTransportError(
+            self, "No transport available to send the request"
+        )
 
     # interface: self
     @property
@@ -577,11 +586,8 @@ class Device(PhysicalDevice):
                 self.polling_epoch = epoch = self.time()  # type: ignore[assignment]
                 if self.is_connected:
                     # perform some heartbeats in case
-                    if (
-                        (http := self.http)
-                        and (self.client is not http)
-                        and (self.preferred_transport is Transport.HTTP)
-                        and ((epoch - http.last_tx_epoch) > self.HEARTBEAT_TIMEOUT)
+                    if (http := self.http) and (
+                        (epoch - http.last_tx_epoch) > self.HEARTBEAT_TIMEOUT
                     ):
                         try:
                             self.handler_all.handle(
@@ -589,7 +595,7 @@ class Device(PhysicalDevice):
                                     *self.handler_all.polling_request
                                 )
                             )
-                        except Exception:
+                        except MerossTransportError as e:
                             pass
 
                     if (
@@ -604,23 +610,12 @@ class Device(PhysicalDevice):
                                     *self.handler_all.polling_request
                                 )
                             )
-                        except Exception:
+                        except MerossTransportError as e:
                             pass
 
                 else:  # offline
                     await self.async_connect()
 
-                """
-                When 'namespace' is not 'None' it represents the device coming online
-                following a succesful received message. This is likely to be 'NS_ALL'.
-                If we're connected to an MQTT broker anyway it could be any 'PUSH' message.
-                We'll use _queued_smartpoll_requests to track how many polls went through
-                over MQTT for this cycle in order to only send 1 for each if we're
-                binded to a cloud MQTT broker (in order to reduce bursts).
-                If a poll request is discarded because of this, it should go through
-                on the next polling cycle. This will 'spread' smart requests over
-                subsequent polls
-                """
                 # self.ns_handlers could change at any time due to async
                 # message parsing (handlers might be dynamically created by then)
                 # Also, we skip ns polling for data wich might be carried in ns_all digest
@@ -683,39 +678,54 @@ class Device(PhysicalDevice):
         self._multiple_response_size = NamespaceHandler.HEADER_AVG_SIZE
 
         requests_len = len(multiple_requests)
-        while self.is_connected and requests_len:
-            lazypoll_requests = self._lazypoll_requests
-            while (requests_len < self.multiple_max) and lazypoll_requests:
-                # we have space available in current ns_multiple and lazy pollers are waiting
-                for nh in lazypoll_requests:
-                    # lazy pollers are ordered by 'oldest polled first' so
-                    # the first is the one which hasn't been polled since longer
-                    # we then decide to add to the current ns_multiple the first that would fit in
-                    if (
-                        nh.polling_response_size + multiple_response_size
-                    ) < self.device_response_size_max:
-                        nh.next_poll_epoch = self.polling_epoch + nh.polling_period
-                        multiple_requests.append(nh)
-                        lazypoll_requests.remove(nh)
-                        multiple_response_size += nh.polling_response_size
-                        requests_len += 1
-                        # check if we can add more
-                        break  # for
-                else:
-                    # no lazy_poller could match..break out of while
-                    break  # while
+        lazypoll_requests = self._lazypoll_requests
+        while (requests_len < self.multiple_max) and lazypoll_requests:
+            # we have space available in current ns_multiple and lazy pollers are waiting
+            for nh in lazypoll_requests:
+                # lazy pollers are ordered by 'oldest polled first' so
+                # the first is the one which hasn't been polled since longer
+                # we then decide to add to the current ns_multiple the first that would fit in
+                if (
+                    nh.polling_response_size + multiple_response_size
+                ) < self.device_response_size_max:
+                    nh.next_poll_epoch = self.polling_epoch + nh.polling_period
+                    multiple_requests.append(nh)
+                    lazypoll_requests.remove(nh)
+                    multiple_response_size += nh.polling_response_size
+                    requests_len += 1
+                    # check if we can add more
+                    break  # for
+            else:
+                # no lazy_poller could match..break out of while
+                break  # while
 
-            if requests_len == 1:
-                nh = multiple_requests[0]
-                nh.handle(await self.async_request(*nh.polling_request))
-                return
+        if requests_len == 1:
+            nh = multiple_requests[0]
+            nh.handle(await self.async_request(*nh.polling_request))
+            return
 
+        for client in self._available_clients():
             try:
-                response = await self.async_request_multiple(
-                    (nh.polling_request for nh in multiple_requests),
+                response = await client.async_request(
+                    mn.Appliance_Control_Multiple,
+                    mc.METHOD_SET,
+                    {
+                        mn.Appliance_Control_Multiple.key: [
+                            {
+                                mc.KEY_HEADER: {
+                                    mc.KEY_MESSAGEID: MerossMessage.generate_id(),
+                                    mc.KEY_METHOD: nh.polling_request[1],
+                                    mc.KEY_NAMESPACE: nh.polling_request[0],
+                                },
+                                mc.KEY_PAYLOAD: nh.polling_request[2],
+                            }
+                            for nh in multiple_requests
+                        ]
+                    },
                 )
+                break
             except MerossTransportError as e:
-                if not self.is_connected:
+                if not e.likely_remote_overflow:
                     raise
                 # The ns_multiple failed but the reason could be the device
                 # did overflow somehow. I've seen 2 kind of errors so far on the
@@ -735,61 +745,47 @@ class Device(PhysicalDevice):
                 # Here we reduce the device_response_size_max so that
                 # next ns_multiple will be less demanding. device_response_size_min
                 # is another dynamic param representing the biggest payload ever received
-                if e.likely_remote_overflow:
-                    self.device_response_size_max = (
-                        self.device_response_size_max + self.device_response_size_min
-                    ) / 2  # type: ignore
-                    self.log(
-                        self.DEBUG,
-                        "Updating device_response_size_max:%d",
-                        self.device_response_size_max,
-                    )
-                for nh in multiple_requests:
-                    nh.handle(await self.async_request(*nh.polling_request))
-                return
-
-            multiple_responses = response[mc.KEY_PAYLOAD][mc.KEY_MULTIPLE]
-            if not multiple_responses:
-                # no response at all..this is pathological but we have
-                # examples (#526) of this so we'll just try issue single requests
-                self.log(
-                    self.WARNING,
-                    "Appliance.Control.Multiple empty response (requests=%d expected size=%d)",
-                    requests_len,
-                    multiple_response_size,
-                    timeout=14400,
-                )
-                for nh in multiple_requests:
-                    nh.handle(await self.async_request(*nh.polling_request))
-                return
-
-            responses_len = len(multiple_responses)
-            if self.isEnabledFor(self.DEBUG):
+                self.device_response_size_max = (
+                    self.device_response_size_max + self.device_response_size_min
+                ) / 2  # type: ignore
                 self.log(
                     self.DEBUG,
-                    "Appliance.Control.Multiple requests=%d (responses=%d) expected size=%d (actual=%d)",
-                    requests_len,
-                    responses_len,
-                    multiple_response_size,
-                    len(response.json),
+                    "Updating device_response_size_max:%d",
+                    self.device_response_size_max,
+                )
+                for nh in multiple_requests:
+                    nh.handle(await self.async_request(*nh.polling_request))
+                return
+
+        multiple_responses = response[mc.KEY_PAYLOAD][mc.KEY_MULTIPLE]
+        if self.isEnabledFor(self.DEBUG):
+            self.log(
+                self.DEBUG,
+                "Appliance.Control.Multiple requests=%d (responses=%d) expected size=%d (actual=%d)",
+                requests_len,
+                len(multiple_responses),
+                multiple_response_size,
+                len(response.json),
+            )
+
+        message: "MerossMessageType"
+        for message in multiple_responses:
+            _response = MerossMessage(message)
+            try:
+                nh = self.ns_handlers[_response.namespace]  # type: ignore
+                multiple_requests.remove(nh)
+                nh.handle(_response)
+            except Exception as e:
+                self.log_exception(
+                    self.WARNING, e, "async_poll_flush mapping received response"
                 )
 
-            message: "MerossMessageType"
-            for message in multiple_responses:
-                _response = MerossMessage(message)
-                for nh in multiple_requests:
-                    if nh.id != _response.namespace:
-                        continue
-                    multiple_requests.remove(nh)
-                    nh.handle(_response)
-                    break
-                else:
-                    # not found..something is wrong!! TODO: log a DEBUG/WARNING here?
-                    pass
-
-            # and re-issue the missing ones
-            requests_len = len(multiple_requests)
-            multiple_response_size = -1  # logging purpose
+        # Leftovers: go with single queries.
+        # This might be due to JSON truncation in our HTTP client handling so that the last raw
+        # (multiple) messages are discarded in order to reach succesfull JSON decoding.
+        # Or, we might even have a pathologically 'successfull' empty response as in #526
+        for nh in multiple_requests:
+            nh.handle(await self.async_request(*nh.polling_request))
 
     async def async_unbind(self):
         """
@@ -807,6 +803,69 @@ class Device(PhysicalDevice):
             )
         # else go with whatever transport: the device will reset it's configuration
         return await self.async_request(*mn.Appliance_Control_Unbind.request_default)
+
+    def _handle(self, message: MerossMessage, /):
+        # This is almost superseeded by direct NamespaceHandler request/dispatching
+        # it is left mainly for unsolicited MQTT received messages (mainly PUSH but
+        # sometimes others) handling and for NS_MULTIPLE dispatching
+        method = message.method
+        if method == mc.METHOD_GETACK:
+            pass
+        elif method == mc.METHOD_SETACK:
+            # SETACK generally doesn't carry any state/info so it is
+            # no use parsing..moreover, our callbacks system is full
+            # in place so we have no need to further process
+            return
+        elif method == mc.METHOD_ERROR:
+            if message.payload.get(mc.KEY_ERROR) == mc.ERROR_INVALIDKEY:
+                self.log(
+                    self.WARNING,
+                    "Key error: the configured device key is wrong",
+                    timeout=14400,
+                )
+            else:
+                self.log(
+                    self.WARNING,
+                    "Protocol error: namespace:%s payload:%s",
+                    message.namespace,
+                    _payload=message.payload,
+                    timeout=14400,
+                )
+            return
+
+        try:
+            # We could use self.get_handler_by_name here but this is
+            # more 'smart' since we can eventually add a grammar (mn.Namespace)
+            # on the fly by inspecting the received message in case the ns is
+            # not yet normalized.
+            nh = self.ns_handlers[message.namespace]  # type: ignore
+        except KeyError:
+            # we don't have an handler in place and this is typically due to
+            # PUSHES of unknown/unmanaged namespaces
+            namespace = message.namespace
+            if not namespace:
+                # this weird error appears in an ns_multiple response missing
+                # the expected namespace key for "Appliance.Control.Runtime"
+                self.log(
+                    self.WARNING,
+                    "Protocol error: received empty namespace (message: %s)",
+                    _message=message,
+                    timeout=14400,
+                )
+                return
+            # here the namespace might be unknown to our definitions (mn.Namespace)
+            # so we try, in case, to build a new one with good presets
+            nh = self.build_handler(
+                mn.NAMESPACES.get(namespace)
+                or mn.Namespace.from_message(namespace, method, message.payload)
+            )
+
+        if method == mc.METHOD_PUSH:
+            # we're saving for diagnostic purposes so we have knowledge of
+            # which data the device pushes asynchronously
+            nh.last_rx_push = message.payload
+
+        nh.handle(message, False)
 
     def _handle_Appliance_System_All(self, message: MerossMessage, /):
         descr = self.descriptor

@@ -154,7 +154,7 @@ class MerossMessage(dict):
         return self.header[mc.KEY_MESSAGEID]
 
     @cached_property
-    def uuid(self, /):
+    def uuid(self, /) -> str:
         return self.header.get(mc.KEY_UUID) or mc.RE_PATTERN_TOPIC_UUID.match(self.header[mc.KEY_FROM]).group(1)  # type: ignore
 
     @cached_property
