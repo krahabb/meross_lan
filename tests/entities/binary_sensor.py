@@ -2,7 +2,7 @@ from homeassistant.components import binary_sensor as haec
 
 from custom_components.meross_lan.binary_sensor import BinarySensorEntity
 from custom_components.meross_lan.devices import garagedoor as gd
-from custom_components.meross_lan.devices.hub import ms
+from custom_components.meross_lan.devices.hub import ms, mst
 from custom_components.meross_lan.devices.thermostat import (
     MtsWindowOpened,
 )
@@ -41,16 +41,20 @@ class EntityTest(EntityComponentTest):
     }
 
     HUB_SUBDEVICES_ENTITIES = {
-        mc.TYPE_MTS100: [BinarySensorEntity],  # window opened
-        mc.TYPE_MTS100V3: [BinarySensorEntity],  # window opened
-        mc.TYPE_MTS150: [BinarySensorEntity],  # window opened
-        mc.KEY_DOORWINDOW: [ms.ms200],
-        mc.KEY_SMOKEALARM: [
-            BinarySensorEntity,  # alarm
-            BinarySensorEntity,  # error
-            BinarySensorEntity,  # muted
-        ],
-        mc.KEY_WATERLEAK: [ms.ms400],
+        mc.TYPE_MTS100: {None: [BinarySensorEntity]},  # window opened
+        mc.TYPE_MTS150: {None: [BinarySensorEntity]},  # window opened
+        mc.KEY_DOORWINDOW: {None: [ms.ms200]},
+        mc.KEY_MST: {
+            None: [mst.mst.WaterFlowSensor],
+        },
+        mc.KEY_SMOKEALARM: {
+            None: [
+                BinarySensorEntity,  # alarm
+                BinarySensorEntity,  # error
+                BinarySensorEntity,  # muted
+            ]
+        },
+        mc.KEY_WATERLEAK: {None: [ms.ms400]},
     }
 
     async def async_test_enabled_callback(self, entity):

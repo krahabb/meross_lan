@@ -10,6 +10,12 @@ from typing import TYPE_CHECKING, final, overload, override
 from homeassistant.helpers import entity, restore_state
 from homeassistant.helpers.entity_platform import async_get_current_platform
 
+try:
+    # HA 2026.12+: 'Undefined' sentinel (UNDEFINED/UndefinedType deprecated, removal in 2027.12)
+    from homeassistant.helpers.typing import Undefined as UNDEFINED
+except ImportError:
+    from homeassistant.helpers.typing import UNDEFINED
+
 from .. import const as mlc
 from ..merossclient.device import handler
 from ..merossclient.logging import Loggable
@@ -254,9 +260,9 @@ class Entity(Loggable, entity.Entity if TYPE_CHECKING else object):
         self,
         device_class_name: str | None,
         platform_translations: dict[str, str],
-    ) -> str | entity.UndefinedType | None:
+    ) -> "str | UNDEFINED | None":
         name = super()._name_internal(device_class_name, platform_translations)
-        if (name is entity.UNDEFINED) and (entity_key := self.entity_key):
+        if (name is UNDEFINED) and (entity_key := self.entity_key):
             entity_key_split = entity_key.split("_")
             if len(entity_key_split) > 2:
                 # For 'new style' entity_key(s) in the order of 'ns_slug__key_value' we want to use

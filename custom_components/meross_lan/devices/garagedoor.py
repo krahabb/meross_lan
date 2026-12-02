@@ -423,7 +423,10 @@ class GarageDoor(Cover.RestoreEntity, Cover):
 
     @override
     def _transition_callback(self, /):
-        if self.parent.transport is Transport.HTTP and not self.parent.mqtt_active:
+        device = self.parent
+        if device.transport is Transport.HTTP and not (
+            device.mqtt and device.mqtt.is_connected
+        ):
             self.handler_ns.schedule_get(self.index)
 
     @override

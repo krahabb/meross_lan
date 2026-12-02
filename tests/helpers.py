@@ -92,12 +92,7 @@ if TYPE_CHECKING:
         MerossMessage,
         MerossResponse,
     )
-    from emulator import (
-        Emulator,
-        EmulatorDescriptor,
-        EmulatorBuildArgs,
-        build_emulator_kwargs,
-    )
+    from emulator import Emulator, build_emulator_kwargs, build_emulators_kwargs
 
 LOGGER = logging.getLogger("meross_lan.tests")
 
@@ -677,10 +672,7 @@ class ProfileEntryMocker(ConfigEntryMocker):
     def __init__(
         self, request: "FixtureRequest", hass: "HomeAssistant", **kwargs: "Unpack[Args]"
     ):
-        if "data" in kwargs:
-            data = kwargs["data"]
-        else:
-            kwargs["data"] = data = tc.MOCK_PROFILE_CONFIG
+        data = kwargs.setdefault("data", tc.MOCK_PROFILE_CONFIG)
         super().__init__(
             request,
             hass,
@@ -712,14 +704,17 @@ def build_emulator_for_profile(
     Specifying a 'model' will try to match a suitable deviceType
     in the stored profile else it will just default
     """
-    userid = profile_config[mc.KEY_USERID_]
+
     emulator_kwargs: build_emulator_kwargs = {
         "key": profile_config[mc.KEY_KEY],
         "uuid": device_id,
-        "userId": int(userid),
+        "userId": int(profile_config[mc.KEY_USERID_]),
+        "broker": profile_config.get(mc.KEY_MQTTDOMAIN, tc.MOCK_PROFILE_MQTTDOMAIN_1),
     }
 
-    cloudprofiledata = tc.MOCK_PROFILE_STORAGE.get(f"{mlc.DOMAIN}.profile.{userid}")
+    cloudprofiledata = tc.MOCK_PROFILE_STORAGE.get(
+        f"{mlc.DOMAIN}.profile.{profile_config[mc.KEY_USERID_]}"
+    )
     if cloudprofiledata:
         cloudprofiledata = cloudprofiledata["data"]
         device_info_dict = cloudprofiledata.get("deviceInfo")
@@ -777,22 +772,16 @@ def build_emulator_config_entry(
     return data
 
 
-def scan_emulators(included_uuid: "Iterable[str] | None" = None):
-    return emulator.scan_emulators(
-        tc.EMULATOR_TRACES_PATH,
-        key=tc.MOCK_KEY,
-        uuid=tc.MOCK_DEVICE_UUID,
-        included_uuid=included_uuid,
-    )
+def scan_emulators(**kwargs: Unpack[build_emulators_kwargs]):
+    kwargs.setdefault("key", tc.MOCK_KEY)
+    kwargs.setdefault("uuid", tc.MOCK_DEVICE_UUID)
+    return emulator.scan_emulators(tc.EMULATOR_TRACES_PATH, **kwargs)
 
 
-def build_emulators(included_uuid: "Iterable[str] | None" = None):
-    return emulator.build_emulators(
-        tc.EMULATOR_TRACES_PATH,
-        key=tc.MOCK_KEY,
-        uuid=tc.MOCK_DEVICE_UUID,
-        included_uuid=included_uuid,
-    )
+def build_emulators(**kwargs: Unpack[build_emulators_kwargs]):
+    kwargs.setdefault("key", tc.MOCK_KEY)
+    kwargs.setdefault("uuid", tc.MOCK_DEVICE_UUID)
+    return emulator.build_emulators(tc.EMULATOR_TRACES_PATH, **kwargs)
 
 
 class EmulatorContext(contextlib.AbstractAsyncContextManager):
@@ -919,7 +908,7 @@ class DeviceContext(ConfigEntryMocker):
         await self.emulator_context.__aenter__()
         await super().__aenter__()
         if self.auto_poll:
-            await self.perform_coldstart()
+            await self.async_coldstart()
         return self
 
     async def __aexit__(self, exc_type, exc_value: BaseException | None, traceback):
@@ -930,7 +919,7 @@ class DeviceContext(ConfigEntryMocker):
             if exc_value:
                 exc_value.args = (*exc_value.args, self.emulator.uuid)
 
-    async def perform_coldstart(self):
+    async def async_coldstart(self):
         """
         to be called after setting up a device (context) to actually
         execute the cold-start polling sequence.
@@ -978,7 +967,7 @@ class DeviceContext(ConfigEntryMocker):
         # perform the reload task after RELOAD_AFTER_UPDATE_DELAY
         await self.time_mock.async_tick(timedelta(seconds=ce.RELOAD_AFTER_UPDATE_DELAY))
         # (re)online the device
-        return await self.perform_coldstart()
+        return await self.async_coldstart()
 
     async def async_poll_single(self):
         """Advances the time mocker up to the next polling cycle and executes it."""
@@ -1005,6 +994,24 @@ class DeviceContext(ConfigEntryMocker):
         while dt_now < timeout:
             await self.async_poll_single()
             dt_now = self.time_mock()
+
+    async def async_assert_reloaded(self, device: "Device"):
+        """Checks an 'old' instance is not valid anymore and a new device has been created
+        following a config_entry reload (for example after an entity enable/disable)."""
+        await self.hass.async_block_till_done()
+        assert self.config_entry_loaded
+        newdevice = await self.async_coldstart()
+        assert newdevice is not device, f"Device {device} was not reloaded"
+        return newdevice
+
+    async def async_assert_not_reloaded(self, device: "Device"):
+        """Checks an 'old' instance is not valid anymore and a new device has been created
+        following a config_entry reload (for example after an entity enable/disable)."""
+        await self.hass.async_block_till_done()
+        assert (
+            self.config_entry_loaded
+        ), f"Config entry {self.config_entry_id} is not loaded"
+        assert self.device is device, f"Device {device} was reloaded"
 
     def dump_ns_handlers(self):
         return

@@ -19,7 +19,7 @@ from ..protocol import const as mc, md5hexdigest
 if TYPE_CHECKING:
     from typing import ClassVar, Final, Never, NotRequired, Unpack
 
-    from ..device import Device
+    from ..device import Device, NamespaceHandler
     from ..logging import LoggerType
     from ..protocol.message import MerossMessage, MerossRequest, MerossResponse
 
@@ -67,69 +67,38 @@ class _MQTTRateLimiter:
         self.tx_queue = deque()
 
 
+class MQTTTransactionCancelled(Exception):
+    pass
+
+
+class _MQTTTransaction(asyncio.Future):
+    """Context for pending MQTT publish(es) waiting for responses.
+    This will allow to synchronize message request-response flow on MQTT"""
+
+    if TYPE_CHECKING:
+        pass
+
+    __slots__ = ("client",)
+
+    def __init__(
+        self,
+        connection: "AbstractMQTTConnection",
+        client: "AbstractMQTTConnection.Client | None",
+        /,
+    ):
+        asyncio.Future.__init__(self, loop=connection.loop)
+        self.client = client
+
+    def cancel(self, reason: str, /):
+        self.set_exception(MQTTTransactionCancelled(reason))
+
+
 class AbstractMQTTConnection(AbstractClient):
     """
     Abstract base MQTT broker client providing common api for both App and Device MQTT clients.
     This class embeds most of the MQTT protocol logic and transaction management, while the
     actual MQTT connection and publish api must be implemented in the derived classes.
     """
-
-    class Transaction(AbstractContextManager):
-        """Context for pending MQTT publish(es) waiting for responses.
-        This will allow to synchronize message request-response flow on MQTT"""
-
-        if TYPE_CHECKING:
-            future: Final[asyncio.Future[MerossResponse]]
-
-            # Provide a Future-like interface
-            @staticmethod
-            def cancel(msg=None) -> bool: ...
-            @staticmethod
-            def set_result(result: MerossResponse, /) -> None: ...
-
-        __slots__ = (
-            "connection",
-            "uuid",
-            "request",
-            "future",
-            "cancel",
-            "set_result",
-        )
-
-        def __init__(
-            self,
-            connection: "AbstractMQTTConnection",
-            request: "MerossRequest",
-            uuid: str,
-            /,
-        ):
-            self.connection = connection
-            self.uuid = uuid
-            self.request = request
-            self.future = future = connection.loop.create_future()
-            future.add_done_callback(self._done)
-            connection._transactions[request.messageid] = self
-            self.cancel = future.cancel
-            self.set_result = future.set_result
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, exc_type, exc_value, traceback):
-            self.connection._transactions.pop(self.request.messageid).cancel()
-
-        def _done(self, future: asyncio.Future, /):
-            if future.cancelled():
-                connection = self.connection
-                request = self.request
-                connection.log(
-                    connection.DEBUG,
-                    "Cancelling mqtt transaction on %s %s (messageId:%s uuid:%s)",
-                    request.method,
-                    request.namespace,
-                    request.messageid,
-                    uuid=self.uuid,
-                )
 
     class Client(AbstractClient):
         """Implements  a 'soft' client for a single device over an MQTTConnection. This class uses
@@ -173,9 +142,8 @@ class AbstractMQTTConnection(AbstractClient):
         ):
             self.uuid = uuid
             self.connection = connection
-            for _arg in ("key", "trigger_src", "timeout", "loop"):
+            for _arg in ("key", "from_", "trigger_src", "timeout", "loop"):
                 kwargs.setdefault(_arg, getattr(connection, _arg))  # type: ignore
-            kwargs["from_"] = connection.from_
             super().__init__(id, parent, **kwargs)
             connection.connect_broadcast.add(self.on_connection_connect)
             connection.disconnect_broadcast.add(self.on_connection_disconnect)
@@ -183,13 +151,13 @@ class AbstractMQTTConnection(AbstractClient):
             # the async_shutdown_broadcast so that any task/timer (in self) is cleaned before
             # the connection is actually shutdown (the shutdown() method would be called later)
             connection.async_shutdown_broadcast.add(self.async_shutdown)
-            if connection.is_connected:
-                self.on_connection_connect(connection)
 
         def shutdown(self):
-            self.connection.connect_broadcast.remove(self.on_connection_connect)
-            self.connection.disconnect_broadcast.remove(self.on_connection_disconnect)
-            self.connection.async_shutdown_broadcast.remove(self.async_shutdown)
+            connection = self.connection
+            connection.connect_broadcast.remove(self.on_connection_connect)
+            connection.disconnect_broadcast.remove(self.on_connection_disconnect)
+            connection.async_shutdown_broadcast.remove(self.async_shutdown)
+            connection.cancel_transactions(self, "Client shutdown")
             super().shutdown()
 
         @property
@@ -209,20 +177,9 @@ class AbstractMQTTConnection(AbstractClient):
             # we don't disconnect the parent connection since other clients might be using it
 
         @override
-        def on_connect(self):
-            super().on_connect()
-            try:
-                self.device.mqtt_active = True  # type: ignore[assignment]
-            except AttributeError:
-                pass
-
-        @override
         def on_disconnect(self):
             super().on_disconnect()
-            try:
-                self.device.mqtt_active = False  # type: ignore[assignment]
-            except AttributeError:
-                pass
+            self.connection.cancel_transactions(self, "Client disconnected")
 
         @override
         def on_device_add(self, device: "Device"):
@@ -232,8 +189,6 @@ class AbstractMQTTConnection(AbstractClient):
             assert uuid not in self.connection._client_devices
             super().on_device_add(device)
             self.connection._client_devices[uuid] = device
-            if self.is_connected:
-                device.mqtt_active = True  # type: ignore[assignment]
 
         @override
         def on_device_remove(self, device: "Device"):
@@ -241,46 +196,69 @@ class AbstractMQTTConnection(AbstractClient):
             uuid = device.descriptor.uuid
             super().on_device_remove(device)
             del self.connection._client_devices[uuid]
-            for mqtt_transaction in [
-                _t for _t in self.connection._transactions.values() if _t.uuid == uuid
-            ]:
-                mqtt_transaction.cancel()
-            device.mqtt_active = False  # type: ignore[assignment]
+            self.connection.cancel_transactions(self, "Client removed")
 
         @override
         async def async_request_raw(
             self, request: "MerossRequest", /, **kwargs: "Unpack[RequestRawArgs]"
         ):
             self.on_tx(request)
-            kwargs["uuid"] = self.uuid
+            request.uuid = self.uuid
             try:
-                response = await self.connection.async_request_raw(request, **kwargs)
+                response = await self.connection.async_request_raw(
+                    request, client=self, **kwargs
+                )
             except MerossTransportError as e:
-                # we consider a timeout a disconnection of the remote even if
-                # the MQTTConnection is alive (connected to broker)
-                if self.is_connected:
-                    self.on_disconnect()
-                raise MerossTransportError(self, request=request, uuid=self.uuid) from e
-            if not self.is_connected:
-                self.on_connect()
+                raise MerossTransportError(self, request=request) from e
             return self.on_rx(response)
 
         # interface: self
-        def on_connection_connect(self, client: "AbstractMQTTConnection", /):
-            # We'll consider the client 'connected' only when the device at the other
-            # end is correctly replying to our requests and/or pushing async messages.
-            pass
+        def on_connection_connect(self, connection: "AbstractMQTTConnection", /):
+            # This callback is being called when the client is already 'running' i.e.
+            # not during initialization.
+            # We'll then consider this a reconnection of the broker and we'll try probe
+            # the device in order to detect if it is active over MQTT or not.
+            if connection.can_request:
 
-        def on_connection_disconnect(self, client: "AbstractMQTTConnection", /):
+                async def _async_connect(nh: "NamespaceHandler"):
+                    try:
+                        nh.handle(await self.async_request(*nh.polling_request))
+                    except Exception as e:
+                        self.log_exception(self.DEBUG, e, "on_connection_connect")
+
+                try:
+                    self.create_task(
+                        _async_connect(self.device.handler_all),
+                        f".on_connection_connect_client_probe_task",
+                        eager_start=False,
+                    )
+                except AttributeError as ae:
+                    if ae.name != "device":
+                        raise
+
+        def on_connection_disconnect(self, connection: "AbstractMQTTConnection", /):
             if self.is_connected:
                 self.on_disconnect()
 
         def on_async_mqtt_message(self, message: "MerossMessage", /):
             """Called by AbstractMQTTConnection when it receives an async message (PUSH) for this device
             if it has an MQTT client connected."""
-            if not self.is_connected:
-                self.on_connect()
-            self.on_rx(message)
+            try:
+                device = self.device
+            except AttributeError:
+                # No device binded...simple processing
+                self.on_rx(message)
+            else:
+                # Catch device connection state before 'on_rx' since it will update 'is_connected'
+                trigger_polling = not device.is_connected
+                self.on_rx(message)
+                if trigger_polling:
+                    device.polling_start()
+                # Framework 'on_rx' will not dispatch the message to NamespaceHandler(s) since
+                # we usually process message responses ofter 'async_request' returns.
+                # On MQTT we might have async incoming messages (PUSH) that need to be forwarded to
+                # message handling
+                device._handle(message)
 
     if TYPE_CHECKING:
         id: Final[HostAddress]  # type: ignore[override]
@@ -304,7 +282,7 @@ class AbstractMQTTConnection(AbstractClient):
             pass
 
         class RequestRawArgs(AbstractClient.RequestRawArgs):
-            uuid: str
+            pass
 
         class RequestArgs(RequestRawArgs, AbstractClient.RequestArgs):
             pass
@@ -313,7 +291,7 @@ class AbstractMQTTConnection(AbstractClient):
 
         rl_dropped: Final[int]
         """counter of messages dropped due to rate-limiting, used for diagnostics and testing."""
-        _transactions: Final[dict[str, Transaction]]
+        _transactions: Final[dict[str, _MQTTTransaction]]
         """messageid" -> Transaction, used to manage pending transactions and match responses to requests."""
         _random_disconnect_task: asyncio.Task
 
@@ -366,7 +344,9 @@ class AbstractMQTTConnection(AbstractClient):
     ):
         """
         Publish a message to the broker. This is the lowest level interface used to actually
-        send messages to the broker. This method doesn't perform application level transaction mgmt.
+        send messages to the broker to be relayed to target devices. This method doesn't perform
+        application level transaction mgmt.
+        The destination device uuid needs to be either set in kwargs or carried in the message itself (fallback).
         To actually request a reply message use the async_request... path.
         As for exceptions behaviour check AbstractClient.async_request_raw docs.
         When implementing, 'is_connected' and 'allow_publish' checks should be implemented to enforce code
@@ -376,34 +356,35 @@ class AbstractMQTTConnection(AbstractClient):
 
     @override
     async def async_request_raw(
-        self, request: "MerossRequest", /, **kwargs: "Unpack[RequestRawArgs]"
+        self,
+        request: "MerossRequest",
+        /,
+        client: Client | None = None,
+        **kwargs: "Unpack[RequestRawArgs]",
     ):
         """
         This is the main request interface to send a message to the broker and wait for the reply.
         This method performs application level transaction mgmt (matching request-reply, timeouts, etc).
         To actually just publish a message without waiting for the reply use the async_publish... path.
         """
+        transaction = _MQTTTransaction(self, client)
+        self._transactions[request.messageid] = transaction
         try:
-            # Todo: wrap asyncio.Timeout behavior into AbstractMQTTConnection.Transaction
-            # so we have a single context. Also, exceptions might be embedded.
             async with asyncio.Timeout(
                 self.loop.time() + kwargs.get("timeout", self.timeout)
             ):
-                with AbstractMQTTConnection.Transaction(
-                    self, request, kwargs["uuid"]
-                ) as transaction:
-                    await self.async_publish_raw(request, **kwargs)
-                    return await transaction.future
+                await self.async_publish_raw(request, **kwargs)
+                return await transaction
         except Exception as e:
-            raise MerossTransportError(
-                self, request=request, uuid=kwargs["uuid"]
-            ) from e
+            raise MerossTransportError(self, request=request) from e
+        finally:
+            self._transactions.pop(request.messageid)
 
     @override
     def on_disconnect(self, /):
-        for mqtt_transaction in self._transactions.values():
-            mqtt_transaction.cancel()
         super().on_disconnect()
+        for transaction in self._transactions.values():
+            transaction.cancel("Connection disconnected")
 
     def on_message(self, mqtt_msg, /):
         """called when the underlying mqtt.Client receives a message."""
@@ -472,16 +453,10 @@ class AbstractMQTTConnection(AbstractClient):
             t_queue_len -= 1
         return t_queue_len / rl_window_duration
 
-    def _mqtt_transactions_clean(self):
-        if self._transactions:
-            # check and cleanup stale transactions
-            epoch = self.time()
-            for mqtt_transaction in [
-                _t
-                for _t in self._transactions.values()
-                if (epoch - _t.request.header[mc.KEY_TIMESTAMP]) > 15
-            ]:
-                mqtt_transaction.cancel()
+    def cancel_transactions(self, client: Client, reason: str):
+        for transaction in self._transactions.values():
+            if transaction.client is client:
+                transaction.cancel(reason)
 
     if MEROSSDEBUG:
 
@@ -613,18 +588,13 @@ class MQTTConnection(AbstractMQTTConnection):
         **kwargs: "Unpack[RequestRawArgs]",
     ):
         if not self.is_connected:
-            raise MerossTransportError(
-                self, "Disconnected", request=message, uuid=kwargs["uuid"]
-            )
+            raise MerossTransportError(self, "Disconnected", request=message)
         if not self.allow_publish:
             raise MerossTransportError(
-                self,
-                "Publishing not allowed in configuration",
-                request=message,
-                uuid=kwargs["uuid"],
+                self, "Publishing not allowed in configuration", request=message
             )
 
-        uuid = kwargs["uuid"]
+        uuid = kwargs.get("uuid", message.uuid)
         self.on_tx(message)
         if self.rl_rate:
             try:
@@ -658,11 +628,11 @@ class MQTTConnection(AbstractMQTTConnection):
                 message.json,
             )
         except Exception as e:
-            raise MerossTransportError(self, request=message, uuid=uuid) from e
+            raise MerossTransportError(self, request=message) from e
         else:
             if info.rc != mqtt.MQTT_ERR_SUCCESS:
                 raise MerossTransportError(
-                    self, mqtt.error_string(info.rc), request=message, uuid=uuid
+                    self, mqtt.error_string(info.rc), request=message
                 )
 
     # interface: self

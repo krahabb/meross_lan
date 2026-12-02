@@ -2,7 +2,6 @@ from importlib import import_module
 from typing import TYPE_CHECKING
 
 from homeassistant import const as hac
-
 import pytest
 
 from custom_components.meross_lan.merossclient.protocol import (
@@ -20,6 +19,7 @@ if TYPE_CHECKING:
     from pytest import CaptureFixture
 
     from custom_components.meross_lan.helpers.entity import Entity
+    from emulator import EmulatorBuildArgs
 
     from tests.entities import (
         DeviceEntitiesType,
@@ -39,7 +39,7 @@ COMPONENTS_TESTS = {}
 DEVICE_ENTITIES = []
 DIGEST_ENTITIES = {}
 NAMESPACES_ENTITIES = {}
-HUB_SUBDEVICES_ENTITIES = {None: []}
+HUB_SUBDEVICES_ENTITIES = {None: {None: []}}
 # Scans our platform testers and install them.
 # During installation of the platform, its configuration is being read-in and
 # blended so to build maps for namespaces and entities expectancy/behaviors
@@ -68,7 +68,7 @@ for entity_domain in (
 
     for digest_key, entity_types in entity_test.DIGEST_ENTITIES.items():
         # digest entity type description might be hiearchical
-        # since digest iteslf might be a dict hierarchy (2 levels though)
+        # since digest itself might be a dict hierarchy (2 levels though)
         try:
             container = DIGEST_ENTITIES[digest_key]
             if type(entity_types) is dict:
@@ -88,11 +88,23 @@ for entity_domain in (
         except KeyError:
             NAMESPACES_ENTITIES[namespace] = list(entity_types)
 
-    for subdevice_type, entity_types in entity_test.HUB_SUBDEVICES_ENTITIES.items():
+    for (
+        subdevice_type,
+        namespace_entity_types,
+    ) in entity_test.HUB_SUBDEVICES_ENTITIES.items():
         try:
-            HUB_SUBDEVICES_ENTITIES[subdevice_type].extend(entity_types)
+            container = HUB_SUBDEVICES_ENTITIES[subdevice_type]
         except KeyError:
-            HUB_SUBDEVICES_ENTITIES[subdevice_type] = list(entity_types)
+            HUB_SUBDEVICES_ENTITIES[subdevice_type] = container = {}
+        for namespace, entity_types in namespace_entity_types.items():
+            try:
+                container[namespace].extend(entity_types)
+            except KeyError:
+                container[namespace] = list(entity_types)
+
+# clone some mts subdevice types since they are just aliases for the same device type
+HUB_SUBDEVICES_ENTITIES["mts100v3"] = HUB_SUBDEVICES_ENTITIES["mts100"]
+HUB_SUBDEVICES_ENTITIES["mts150p"] = HUB_SUBDEVICES_ENTITIES["mts150"]
 
 EMULATOR_ARGS = {build_args.uuid: build_args for build_args in helpers.scan_emulators()}
 
@@ -109,7 +121,7 @@ async def test_entities(
     disable_entity_registry_update,
     snapshot,
     uuid: str,
-    build_args: helpers.EmulatorBuildArgs,
+    build_args: EmulatorBuildArgs,
 ):
     """
     tests basic (and complex sometimes) entities behavior when running/responding
@@ -166,22 +178,40 @@ async def test_entities(
 
         if ishub:
             subdevice_ids = set()
-            for p_subdevice in digest[mc.KEY_HUB][mc.KEY_SUBDEVICE]:
-                subdevice_id = p_subdevice[mc.KEY_ID]
-                if subdevice_id in subdevice_ids:
+            for subdevice in descriptor.subdevices:
+                if subdevice.id in subdevice_ids:
                     # get rid of duplicated ids in digest..they'll be
                     # discarded in Hub too
                     # (see trace msh300hk-01234567890123456789012345678916)
                     continue
-                # Add the expected entities common to any device type
-                _add_func(HUB_SUBDEVICES_ENTITIES[None])
                 # Record the id to check for duplicates
-                subdevice_ids.add(subdevice_id)
-                for p_key, p_value in p_subdevice.items():
-                    if type(p_value) is dict:
-                        if p_key in HUB_SUBDEVICES_ENTITIES:
-                            _add_func(HUB_SUBDEVICES_ENTITIES[p_key])
-                        break
+                subdevice_ids.add(subdevice.id)
+                # Add the expected entities common to any subdevice type
+                subdevice_entity_types = HUB_SUBDEVICES_ENTITIES[None]
+                for ns in (
+                    _ns
+                    for _ns in subdevice_entity_types
+                    if (_ns is None) or (_ns in ability)
+                ):
+                    _add_func(subdevice_entity_types[ns])
+                # Add the expected entities for the specific subdevice type
+                try:
+                    subdevice_entity_types = HUB_SUBDEVICES_ENTITIES[
+                        subdevice.key_digest
+                    ]
+                except KeyError:
+                    continue
+                else:
+                    for ns in (
+                        _ns
+                        for _ns in subdevice_entity_types
+                        if (_ns is None) or (_ns in ability)
+                    ):
+                        _add_func(subdevice_entity_types[ns])
+                        if subdevice.type == mc.TYPE_MST200:
+                            # mst subdevice has a list of water flow sensors
+                            # one for each channel (1 or 2)
+                            _add_func(subdevice_entity_types[ns])
 
         async with helpers.DeviceContext(
             request, hass, emulator, auto_poll=True

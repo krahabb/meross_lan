@@ -4,10 +4,14 @@ import asyncio
 from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.setup import async_setup_component
 
 from custom_components.meross_lan import const as mlc
 from custom_components.meross_lan.helpers.component_api import ComponentApi
+from custom_components.meross_lan.merossclient import HostAddress
+from custom_components.meross_lan.merossclient.client import Transport
 from custom_components.meross_lan.merossclient.protocol import (
+    const as mc,
     namespaces as mn,
 )
 
@@ -97,32 +101,83 @@ async def test_profile_entry(request, hass: "HomeAssistant"):
 
 async def test_setup_concurrency(request, hass: "HomeAssistant"):
 
-    contexts: list[helpers.ConfigEntryMocker] = [
+    # Build basic EmulatorBuildArgs from our traces with common config
+    emulators_build_args = {
+        buildargs.uuid: buildargs for buildargs in helpers.scan_emulators()
+    }
+    # Configure half of the them to be Meross cloud binded
+    profile_config = tc.MOCK_PROFILE_CONFIG
+    emulator_kwargs: helpers.emulator.build_emulator_kwargs = {
+        "key": profile_config[mc.KEY_KEY],
+        "userId": int(profile_config[mc.KEY_USERID_]),
+        "broker": profile_config.get(mc.KEY_MQTTDOMAIN, tc.MOCK_PROFILE_MQTTDOMAIN_1),
+    }
+    link_profile = False
+    linked_emulators = []
+    unlinked_emulators = []
+    for emulator_build_args in emulators_build_args.values():
+        if link_profile:
+            link_profile = False
+            emulator_build_args.kwargs.update(emulator_kwargs)
+            linked_emulators.append(emulator_build_args.uuid)
+        else:
+            link_profile = True
+            unlinked_emulators.append(emulator_build_args.uuid)
+
+    # Use a set here to shuffle up config entries order so that (maybe) we catch
+    # some concurrency issues in config entry setup
+    contexts: set[helpers.ConfigEntryMocker] = {
         helpers.DeviceContext(
-            request, hass, emulator, auto_setup=False, auto_poll=False
+            request,
+            hass,
+            helpers.emulator.build_emulator(
+                emulator_build_args.trace_path, **emulator_build_args.kwargs
+            ),
+            auto_setup=False,
+            auto_poll=False,
+            data={
+                mlc.CONF_PROTOCOL: Transport.AUTO.value,
+            },
         )
-        for emulator in helpers.build_emulators()
-    ]
-    contexts.append(helpers.ProfileEntryMocker(request, hass, auto_setup=False))
+        for emulator_build_args in emulators_build_args.values()
+    }
+    contexts.add(helpers.ProfileEntryMocker(request, hass, auto_setup=False))
 
     # initialize contexts (they'll not auto_load config_entry though)
     for context in contexts:
         await context.__aenter__()
 
-    # Load all of them concurrently trying to emulate HA boot sequence
-    await asyncio.gather(
-        *[
-            hass.config_entries.async_setup(context.config_entry_id)
-            for context in contexts
-        ]
+    assert await async_setup_component(hass, mlc.DOMAIN, {})
+
+    api = ComponentApi.get(hass)
+    merossprofile = api.profiles[profile_config[mc.KEY_USERID_]]
+    assert merossprofile
+    mqttbroker = HostAddress.build(
+        profile_config.get(mc.KEY_MQTTDOMAIN, tc.MOCK_PROFILE_MQTTDOMAIN_1)
     )
+    merossconnection = merossprofile.mqttconnections[str(mqttbroker)]
 
     # ensure all setup in place
     for context in contexts:
+
         assert context.config_entry.state is ConfigEntryState.LOADED, (
             context.logtag,
             context.config_entry.reason,
         )
+
+        if isinstance(context, helpers.DeviceContext):
+            device = context.device
+            if device.id in linked_emulators:
+                assert (
+                    device.profile is merossprofile
+                ), f"{context.logtag} device is not linked to profile"
+                assert (
+                    device.mqtt and device.mqtt.connection is merossconnection
+                ), f"{context.logtag} device is not linked to profile mqtt connection"
+            else:
+                assert (
+                    device.profile is api
+                ), f"{context.logtag} device is linked to profile"
 
     # Try to cleanup ;)
     for context in contexts:

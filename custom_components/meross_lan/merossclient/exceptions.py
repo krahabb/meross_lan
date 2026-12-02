@@ -45,15 +45,10 @@ class MerossTransportError(MerossError):
     """
 
     def __init__(
-        self,
-        client: "AbstractClient",
-        *args,
-        request: MerossMessage | None = None,
-        uuid: str | None = None,
+        self, client: "AbstractClient", *args, request: "MerossMessage | None" = None
     ):
         self.client = client
         self.request = request
-        self.uuid = uuid
         super().__init__(*args)
 
     def _inspect_chaining(self):

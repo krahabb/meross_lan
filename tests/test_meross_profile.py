@@ -313,7 +313,7 @@ async def test_meross_profile_with_device(
         update_firmware = device.update_firmware
         assert update_firmware
         update_firmware_state = device_context.get_hass_state(update_firmware.entity_id)
-        assert update_firmware_state and update_firmware_state.state == "unknown"
+        assert update_firmware_state and update_firmware_state.state == "off"
 
         latest_version = tc.MOCK_CLOUDAPI_DEVICE_LATESTVERSION[0]
         latest_version[mc.KEY_TYPE] = device.descriptor.type
@@ -332,17 +332,12 @@ async def test_meross_profile_with_device(
 
         # check correct transports/clients state (mock config allows publishing)
         assert device.http and device.http.is_connected
-        assert (
-            device.mqtt
-            and device.mqtt.connection.is_connected
-            and not device.mqtt.is_connected
-        )
-        assert device.mqtt and device.mqtt.connection.can_request
+        assert device.mqtt and not device.mqtt.is_connected
+        mqttconnection = device.mqtt.connection
+        assert mqttconnection.is_connected and mqttconnection.can_request
         assert len(device.clients_connected) == 1
-        assert not device.mqtt_active
 
         # simulate async PUSH message from the device mqtt connection
-        mqttconnection = device.mqtt.connection
         message = MerossMessage.build(
             mn.Appliance_Control_ToggleX,
             mc.METHOD_PUSH,
@@ -355,7 +350,6 @@ async def test_meross_profile_with_device(
         mqttconnection.on_message(mqtt_message)
         assert device.mqtt and device.mqtt.is_connected
         assert len(device.clients_connected) == 2
-        assert device.mqtt_active
 
         # both clients should be connected
 
@@ -365,4 +359,3 @@ async def test_meross_profile_with_device(
         assert device.profile is None
         assert device.mqtt is None
         assert len(device.clients_connected) == 1
-        assert not device.mqtt_active

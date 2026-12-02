@@ -102,11 +102,9 @@ class ConfigEntryManager(logging.Loggable):
             bool
         ]  # BEWARE: this property could mixin with AbstractClient in Device
         """Indicates if the manager is 'online' i.e. active (connected to device/cloud)."""
-        _issues: set[str]  # BEWARE: on demand attribute
         _trace_file: io.TextIOWrapper | None
         _trace_future: asyncio.Future | None
         _trace_data: list | None
-        _entry_update_listener_unsub: CALLBACK_TYPE
 
         class Args(logging.Loggable.Args):
             pass
@@ -129,11 +127,9 @@ class ConfigEntryManager(logging.Loggable):
         "added_entities",
         "logger",
         "is_connected",
-        "_issues",
         "_trace_file",
         "_trace_future",
         "_trace_data",
-        "_entry_update_listener_unsub",
     )
 
     def __init__(
@@ -255,9 +251,6 @@ class ConfigEntryManager(logging.Loggable):
             config_entry, set(entity.PLATFORM for entity in self.entities_iterable)
         )
         self.added_entities = {}
-        self._entry_update_listener_unsub = config_entry.add_update_listener(
-            self.entry_update_listener
-        )
         # create diagnostics after platform loading since Diagnostic entities are always
         # dynamically registering themselves
         if self.config.get(CONF_CREATE_DIAGNOSTIC_ENTITIES):
@@ -271,8 +264,6 @@ class ConfigEntryManager(logging.Loggable):
         ):
             return False
         try:
-            self._entry_update_listener_unsub()
-            del self._entry_update_listener_unsub
             await self.async_shutdown()
             self.platforms.clear()
             self.added_entities = None
@@ -292,30 +283,6 @@ class ConfigEntryManager(logging.Loggable):
             self.parent.config_entries.async_schedule_reload,
             self.config_entry.entry_id,
         )
-
-    async def entry_update_listener(
-        self, hass: "HomeAssistant", config_entry: "ConfigEntry", /
-    ):
-        old_config = self.config
-        config = self.config = config_entry.data  # type: ignore[assignment]
-        self.key = config.get(CONF_KEY) or ""
-        self.obfuscate = config.get(CONF_OBFUSCATE, True)
-        self.configure_logger()
-        if self.isEnabledFor(self.VERBOSE):
-            args = (old_config, config)
-            self.logger._log(
-                self.VERBOSE,
-                "Config updated: old=%s new=%s",
-                (
-                    tuple(str(OBFUSCATE_DICT(_c)) for _c in args)
-                    if self.obfuscate
-                    else args
-                ),
-            )
-        if config.get(CONF_CREATE_DIAGNOSTIC_ENTITIES):
-            await self.async_create_diagnostic_entities()
-        else:
-            await self.async_destroy_diagnostic_entities()
 
     async def async_create_diagnostic_entities(self, /):
         """Dynamically create some diagnostic entities depending on configuration"""
@@ -364,12 +331,9 @@ class ConfigEntryManager(logging.Loggable):
         translation_placeholders: dict[str, str] | None = None,
     ):
         issue_id = f"{issue_key}.{self.id}.{issue_subkey}"
-        try:
-            issues = self._issues
-            if issue_id in issues:
-                return
-        except AttributeError:
-            issues = self._issues = set()
+        ir = self.parent.issue_registry
+        if ir.async_get_issue(mlc.DOMAIN, issue_id):
+            return
         kwargs = (
             {"config_entry_id": self.config_entry.entry_id}
             if mlc.HA_VERSION >= (2026, 11)
@@ -386,18 +350,11 @@ class ConfigEntryManager(logging.Loggable):
             translation_placeholders=translation_placeholders,
             **kwargs,
         )
-        issues.add(issue_id)
-
-    def remove_issue_id(self, issue_id: str, /):
-        try:
-            self._issues.remove(issue_id)
-            self.parent.issue_registry.async_delete(mlc.DOMAIN, issue_id)
-        except (AttributeError, KeyError):
-            # either no _issues attr or issue_id not in set
-            return
 
     def remove_issue(self, issue_key: str, issue_subkey: str = "", /):
-        self.remove_issue_id(f"{issue_key}.{self.id}.{issue_subkey}")
+        self.parent.issue_registry.async_delete(
+            mlc.DOMAIN, f"{issue_key}.{self.id}.{issue_subkey}"
+        )
 
     def create_notification(
         self,
