@@ -73,7 +73,7 @@ class EntityTest(ToggleEntityComponentTest):
                 if mn.Appliance_Control_Light_Effect in ability:
                     assert type(entity) is EffectLight
                     assert LightEntityFeature.EFFECT in supported_features
-                    assert entity.effect_list, "effect_list"
+                    assert len(entity.effect_list) > 1, "effect_list invalid"
                     # need to manually remove Light instance since it's also requested in digest
                     ToggleEntityComponentTest.expected_entity_types.remove(Light)
                 if mn.Appliance_Control_Mp3 in ability:
