@@ -109,7 +109,7 @@ class gs559(SensorSubDevice, EnumParser):
             unique_id=f"{hub.id}_{descriptor.id}_status",  # LEGACY
             **kwargs,
         )
-        for key, entity_def in self.__class__.ENTITY_DEFS.items():
+        for key, entity_def in self.ENTITY_DEFS.items():
             setattr(self, key, entity_def(self))
         Button(self, async_press=self.async_mute, name="Mute")
         Button(self, async_press=self.async_test, name="Test")

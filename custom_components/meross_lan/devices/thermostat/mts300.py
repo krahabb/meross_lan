@@ -55,7 +55,7 @@ class Mts300Climate(MtsThermostatClimate):
                 humidity = payload[mc.KEY_HUMIVALUE]  # type: ignore
                 self.number_calibration_humi.update_device_value(humidity)
             except AttributeError:
-                self.number_calibration_humi = self.__class__.AdjustHumidityNumber(
+                self.number_calibration_humi = self.AdjustHumidityNumber(
                     self, ns=self.ns, ns_value=humidity
                 )
             except KeyError:  # missing humiValue

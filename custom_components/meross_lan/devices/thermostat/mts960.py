@@ -112,7 +112,7 @@ class Mts960Climate(MtsThermostatClimate):
             mn_t.Appliance_Control_Thermostat_CtlRange,
             mn_t.Appliance_Control_Thermostat_Timer,
         )
-        for key, entity_def in self.__class__.ENTITY_DEFS.items():
+        for key, entity_def in self.ENTITY_DEFS.items():
             setattr(self, key, entity_def(self))
 
     def set_unavailable(self):
