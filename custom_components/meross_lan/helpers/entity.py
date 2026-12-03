@@ -255,13 +255,9 @@ class Entity(Loggable, entity.Entity if TYPE_CHECKING else object):
         # This way we could maybe get rid of entity_key
         return f"{self.parent.id}_{self.id}"
 
-    @override
-    def _name_internal(
-        self,
-        device_class_name: str | None,
-        platform_translations: dict[str, str],
-    ) -> "str | UNDEFINED | None":
-        name = super()._name_internal(device_class_name, platform_translations)
+    @cached_property
+    def name(self):
+        name = entity.Entity.name.func(self)
         if (name is UNDEFINED) and (entity_key := self.entity_key):
             entity_key_split = entity_key.split("_")
             if len(entity_key_split) > 2:
