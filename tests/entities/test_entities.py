@@ -244,7 +244,10 @@ async def test_entities(
                             "key_value",
                             "device_scale",
                             "device_class",
+                            "supported_features",
                             "native_unit_of_measurement",
+                            "effect_list",  # Light entities
+                            "options",  # Select/Enum entities
                         )
                         if hasattr(entity, attr)
                     }
