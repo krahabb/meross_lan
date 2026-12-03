@@ -448,6 +448,7 @@ class GarageDoor(Cover.RestoreEntity, Cover):
         self.is_closing = False
         self.is_opening = False
         self._transition_start = 0.0
+        self.flush_state()
 
         if was_closing != self.is_closed:
             # looks like on MQTT we don't receive a PUSHed state update? (#415)
@@ -459,10 +460,8 @@ class GarageDoor(Cover.RestoreEntity, Cover):
                 else:
                     self.binary_sensor_timeout.update_timeout(was_closing)
             except Exception:
-                self.flush_state()
                 self.binary_sensor_timeout.update_timeout(was_closing)
         else:
-            self.flush_state()
             self.binary_sensor_timeout.update_ok(was_closing)
 
     def _update_transition_duration(self, transition_duration, /):
