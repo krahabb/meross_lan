@@ -1,0 +1,68 @@
+# Runs the test suite against the newest Home Assistant release, beta included
+# (homeassistant and pytest-homeassistant are both published as pre-releases on PyPI).
+# This is a separate workflow so that a failure here never turns the main CI red:
+# it is an early warning about upcoming HA changes, not a blocker.
+# When the nightly run fails, an issue is opened (once per HA version).
+name: HA beta
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  pull_request:
+  workflow_dispatch:
+
+env:
+  DEFAULT_PYTHON: "3.14"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests-beta:
+    runs-on: "ubuntu-latest"
+    name: Run tests (latest HA beta)
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out code from GitHub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ env.DEFAULT_PYTHON }}
+      - name: Install requirements
+        run: |
+          python3 -m pip install -r requirements_test.txt
+          # upgrade both together so that they stay on the same HA version
+          python3 -m pip install --pre --upgrade homeassistant pytest-homeassistant
+      - name: Show Home Assistant version
+        run: |
+          HA_VERSION=$(python3 -c "from homeassistant.const import __version__; print(__version__)")
+          echo "HA_VERSION=$HA_VERSION" >> "$GITHUB_ENV"
+          echo "### Tested against Home Assistant $HA_VERSION" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run tests
+        run: |
+          pytest \
+            -qq \
+            --timeout=180 \
+            --durations=10 \
+            -n auto \
+            -o console_output_style=count \
+            -p no:sugar \
+            tests
+      - name: Open an issue when the nightly run fails
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="Tests fail against Home Assistant ${HA_VERSION:-beta}"
+          if [ -z "$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[].number')" ]; then
+            gh issue create --title "$TITLE" --body "The nightly HA beta run failed: $RUN_URL"
+          fi
