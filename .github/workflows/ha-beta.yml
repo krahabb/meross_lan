@@ -2,7 +2,8 @@
 # (homeassistant and pytest-homeassistant are both published as pre-releases on PyPI).
 # This is a separate workflow so that a failure here never turns the main CI red:
 # it is an early warning about upcoming HA changes, not a blocker.
-# When the nightly run fails, an issue is opened (once per HA version).
+# When the nightly run fails, an issue is opened (once per HA version)
+# and it is closed again as soon as the nightly run passes.
 name: HA beta
 
 on:
@@ -60,9 +61,20 @@ jobs:
         if: failure() && github.event_name == 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           TITLE="Tests fail against Home Assistant ${HA_VERSION:-beta}"
           if [ -z "$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[].number')" ]; then
             gh issue create --title "$TITLE" --body "The nightly HA beta run failed: $RUN_URL"
           fi
+      - name: Close those issues again once the nightly run passes
+        if: success() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for NUMBER in $(gh issue list --state open --search 'in:title "Tests fail against Home Assistant"' --json number,title --jq '.[] | select(.title | startswith("Tests fail against Home Assistant")) | .number'); do
+            gh issue close "$NUMBER" --comment "Tests pass again against Home Assistant ${HA_VERSION}: $RUN_URL"
+          done
