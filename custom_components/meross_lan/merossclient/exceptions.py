@@ -45,7 +45,7 @@ class MerossTransportError(MerossError):
     """
 
     def __init__(
-        self, client: "AbstractClient", *args, request: MerossMessage | None = None
+        self, client: "AbstractClient", *args, request: "MerossMessage | None" = None
     ):
         self.client = client
         self.request = request
