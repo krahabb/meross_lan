@@ -188,7 +188,7 @@ class MQTTConnection(AbstractMQTTConnection):
         **kwargs: "Unpack[Args]",
     ):
         self.mqttdiscovering = set()
-        self.session_handlers = self.__class__.SESSION_HANDLERS
+        self.session_handlers = self.SESSION_HANDLERS
         self.sensor_connection = None
         kwargs["key"] = profile.key
         kwargs["is_cloud"] = profile.is_cloud_profile

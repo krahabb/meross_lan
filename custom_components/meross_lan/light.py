@@ -17,13 +17,13 @@ import homeassistant.util.color as color_util
 from .helpers import clamp, entity as mle
 from .merossclient.device.handler import NamespaceHandler
 from .merossclient.protocol import const as mc, namespaces as mn
-from .merossclient.protocol.message import MerossMessage
 
 if TYPE_CHECKING:
     from typing import ClassVar, Final, NotRequired, Unpack
 
     from .helpers.device import Device
     from .merossclient.protocol import types as mt
+    from .merossclient.protocol.message import MerossMessage
 
 
 MSL_LUMINANCE_MIN = 1
@@ -635,10 +635,7 @@ class EffectLight(Light):
     if TYPE_CHECKING:
         _light_effects: list[mt.control.Light_Effect]
         # HA core entity attributes:
-        _INIT_effect_list: Final[list[str]]
         effect_list: list[str]
-
-    _INIT_effect_list = [light.EFFECT_OFF]
 
     __slots__ = (
         "_light_effects",
@@ -656,18 +653,21 @@ class EffectLight(Light):
         # (same as Appliance.Control.Light.Effect)
         self._light_effects = handler_light_effect.digest  # type: ignore
         if self._light_effects:
-            kwargs["effect_list"] = [
-                _light_effect[mc.KEY_EFFECTNAME]
-                for _light_effect in self._light_effects
-            ] + EffectLight._INIT_effect_list
-            handler_light_effect.parse_digest = self._update_effects  # type: ignore
 
             def _shutdown():
                 del handler_light_effect.parse_digest
 
             handler_light_effect.shutdown_broadcast.add(_shutdown)
+            handler_light_effect.parse_digest = self._update_effects  # type: ignore
+            effect_list = [
+                light_effect[mc.KEY_EFFECTNAME] for light_effect in self._light_effects
+            ]
+            effect_list.append(light.EFFECT_OFF)
+            kwargs["effect_list"] = effect_list
         else:
             self._light_effects = []
+            kwargs["effect_list"] = [light.EFFECT_OFF]
+
         Light.__init__(self, id, device, **kwargs)
 
         if device.descriptor.type.startswith(mc.TYPE_MSL320_PRO):
@@ -677,11 +677,12 @@ class EffectLight(Light):
 
     @override
     def flush_state(self):
-        self.handler_light_effect.polling_strategy = (
-            self.handler_light_effect.__class__.async_polling_strategy_smart
-            if self.is_on and self.effect
-            else None
-        )
+        if self.is_on and self.effect:
+            # Ensures effects polling is (re)activated when any effect is in place
+            # see '_handle_Appliance_Control_Light_Effect'
+            self.handler_light_effect.polling_strategy = (
+                NamespaceHandler.async_polling_strategy_smart
+            )
         return Light.flush_state(self)
 
     # interface: Light
@@ -763,32 +764,21 @@ class EffectLight(Light):
         await Light.async_turn_on(self, **kwargs)
 
     # interface: self
-    def _handle_Appliance_Control_Light_Effect(self, message: MerossMessage, /):
-        """
-        {
-            "effect": [
-                {
-                    "Id": "0000000000000000",
-                    "effectName": "Night",
-                    "iconName": "light_effect_icon_night",
-                    "enable": 0,
-                    "mode": 0,
-                    "speed": 10,
-                    "member": [{"temperature": 1, "luminance": 30}, {"rgb": 1, "luminance": 30}],
-                },
-            ]
-        }
-        """
-        # We use an optimistic approach on updating since the effect list is not expected
-        # to change a lot. Moreover, any meaningful change to the light will
-        # already flush the updated 'effect_list' anyway.
+    def _handle_Appliance_Control_Light_Effect(self, message: "MerossMessage", /):
         self._update_effects(message.payload[mc.KEY_EFFECT])
+        # Dumb optimization: disable polling effect list when light is off or no effect selected
+        if not (self.is_on and self.effect):
+            self.handler_light_effect.polling_strategy = None
 
     def _update_effects(self, light_effects: list["mt.control.Light_Effect"], /):
         self._light_effects = light_effects
-        self.effect_list = [
-            _light_effect[mc.KEY_EFFECTNAME] for _light_effect in light_effects
-        ] + EffectLight._INIT_effect_list
+        effect_list = [
+            light_effect[mc.KEY_EFFECTNAME] for light_effect in light_effects
+        ]
+        effect_list.append(light.EFFECT_OFF)
+        if self.effect_list != effect_list:
+            self.effect_list = effect_list
+            self.flush_state()
 
 
 class DNDLight(mle.BinaryParser, light.LightEntity):

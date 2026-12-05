@@ -411,13 +411,13 @@ class LogManager:
 
     def __init__(self, request: "FixtureRequest"):
         self.request = request
-        for fixture in self.__class__.REQUESTED_FIXTURES:
+        for fixture in self.REQUESTED_FIXTURES:
             setattr(
                 self,
                 fixture,
                 request.getfixturevalue(fixture),
             )
-        for fixture in self.__class__.OPTIONAL_FIXTURES:
+        for fixture in self.OPTIONAL_FIXTURES:
             setattr(
                 self,
                 fixture,
@@ -468,7 +468,7 @@ class LogManager:
 
     def flush_logs(self, context_tag: str):
         if (capsys := self.capsys) and (caplog := self.caplog):
-            for ignored in self.__class__.IGNORED_LOGS:
+            for ignored in self.IGNORED_LOGS:
                 self.pop_logs(**ignored._asdict())
             # this might be overkill since this code only runs in 'call' phase
             phases = ("setup", "call", "teardown")
@@ -524,7 +524,7 @@ class ConfigEntryMocker(contextlib.AbstractAsyncContextManager, LogManager):
             _msg = msg % (
                 args + logging.extract_obfuscated_kwargs(self.obfuscate, kwargs)
             )
-            for exc, pattern in self.__class__.RAISE_MESSAGES:
+            for exc, pattern in self.RAISE_MESSAGES:
                 if (exc is None or isinstance(exception, exc)) and (
                     pattern is None or pattern.match(_msg)
                 ):

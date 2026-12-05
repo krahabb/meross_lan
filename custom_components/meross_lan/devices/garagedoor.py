@@ -411,6 +411,17 @@ class GarageDoor(Cover.RestoreEntity, Cover):
                 )
                 self._transition_cancel()
             self.binary_sensor_timeout.update_ok(is_closed)
+        elif self.binary_sensor_timeout.is_on and (
+            self.binary_sensor_timeout.extra_state_attributes.get(
+                GarageTimeoutBinarySensor.ATTR_TRANSITION_TARGET
+            )
+            == (Cover.CoverState.CLOSED if is_closed else Cover.CoverState.OPEN)
+        ):
+            # A previous transition timed out but the door has now reached the
+            # target it missed (moved by the wall button, a remote or the app):
+            # clear the 'problem' instead of keeping it latched until the next
+            # transition commanded from HA.
+            self.binary_sensor_timeout.update_ok(is_closed)
 
         self.is_closed = is_closed
         self.flush_state()
@@ -448,6 +459,7 @@ class GarageDoor(Cover.RestoreEntity, Cover):
         self.is_closing = False
         self.is_opening = False
         self._transition_start = 0.0
+        self.flush_state()
 
         if was_closing != self.is_closed:
             # looks like on MQTT we don't receive a PUSHed state update? (#415)
@@ -459,10 +471,8 @@ class GarageDoor(Cover.RestoreEntity, Cover):
                 else:
                     self.binary_sensor_timeout.update_timeout(was_closing)
             except Exception:
-                self.flush_state()
                 self.binary_sensor_timeout.update_timeout(was_closing)
         else:
-            self.flush_state()
             self.binary_sensor_timeout.update_ok(was_closing)
 
     def _update_transition_duration(self, transition_duration, /):

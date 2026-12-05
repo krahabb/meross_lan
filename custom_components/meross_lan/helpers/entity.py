@@ -174,7 +174,7 @@ class Entity(Loggable, entity.Entity if TYPE_CHECKING else object):
         # entity_key=f"{ns.slug}__{key_value}",
         # TODO: reconsider this 'polimorphic' initializer. The concept of 'sibling' initialization
         # was introduced in order to reduce the kwargs overhead but this looks messy
-        entity_key = kwargs.pop("entity_key", self.__class__._INIT_entity_key)
+        entity_key = kwargs.pop("entity_key", self._INIT_entity_key)
         if len(args) == 1:
             # assert entity_key
             sibling: "Entity.Sibling" = args[0]
@@ -229,7 +229,7 @@ class Entity(Loggable, entity.Entity if TYPE_CHECKING else object):
         # simple setting of HA core attributes if provided in kwargs
         # else fallback to HA core mechanics
         for _attr in tuple(
-            _attr for _attr in kwargs if _attr in self.__class__.HA_ENTITY_ATTRIBUTES
+            _attr for _attr in kwargs if _attr in self.HA_ENTITY_ATTRIBUTES
         ):
             setattr(self, _attr, kwargs.pop(_attr))
         super().__init__(id, parent, **kwargs)
@@ -255,13 +255,9 @@ class Entity(Loggable, entity.Entity if TYPE_CHECKING else object):
         # This way we could maybe get rid of entity_key
         return f"{self.parent.id}_{self.id}"
 
-    @override
-    def _name_internal(
-        self,
-        device_class_name: str | None,
-        platform_translations: dict[str, str],
-    ) -> "str | UNDEFINED | None":
-        name = super()._name_internal(device_class_name, platform_translations)
+    @cached_property
+    def name(self):
+        name = entity.Entity.name.func(self)
         if (name is UNDEFINED) and (entity_key := self.entity_key):
             entity_key_split = entity_key.split("_")
             if len(entity_key_split) > 2:
@@ -393,7 +389,7 @@ class ParserEntity(handler.NamespaceParser, Entity):
     @override
     def set_unavailable(self):
         self.available = False
-        self.ns_value = self.__class__._INIT_ns_value
+        self.ns_value = self._INIT_ns_value
         self.flush_state()
 
 
