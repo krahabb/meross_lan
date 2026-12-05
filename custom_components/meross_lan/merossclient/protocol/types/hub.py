@@ -76,7 +76,6 @@ class Mts100_Mode(_Mts100_Mode, mt.IdPayload):
 
 
 class _Mts100_Temperature(TypedDict):
-
     room: int
     currentSet: int
     custom: int
@@ -210,54 +209,14 @@ class Water(SubIdPayload):
     onoff: int  # 1: on, 2: off
 
 
-class Digest_SubDevice(_Online, ToggleX, mt.IdPayload):
-    """Common fields for subdevices in hub digest."""
-
-    doorWindow: NotRequired[mt.JsonDict]
-    ms100: NotRequired[_ms100]
-    mst: NotRequired["_mst100 | _mst200"]
-    mts100: NotRequired["_mts100v3"]
-    mts100v3: NotRequired["_mts100v3"]
-    mts150: NotRequired["_mts150"]
-    smokeAlarm: NotRequired[_gs559]
-    tempHum: NotRequired[mt.JsonDict]
-    tempHumi: NotRequired["_ms130"]
-    waterLeak: NotRequired[mt.JsonDict]
-
-
-class Digest_gs559(Digest_SubDevice):
-    """Digest payload for smoke subdevice."""
-
-    smokeAlarm: _gs559
-
-
-class Digest_ms100(Digest_SubDevice):
-    """Digest payload for ms100 subdevice."""
-
-    ms100: _ms100
-
-
 class _ms130(TypedDict):
     latestTime: int
     temp: int
     humi: int
 
 
-class Digest_ms130(Digest_SubDevice):
-    """Digest payload for ms130 subdevice."""
-
-    tempHumi: _ms130
-
-
 class _mts100v3(TypedDict):
     mode: int
-
-
-class Digest_mts100v3(Digest_SubDevice):
-    """Digest payload for mts100v3 subdevice."""
-
-    scheduleBMode: int
-    mts100v3: _mts100v3
 
 
 class _mts150(TypedDict):
@@ -266,13 +225,6 @@ class _mts150(TypedDict):
     motorStartCtr: NotRequired[int]
     motorTotalPath: NotRequired[int]
     # TODO: more keys
-
-
-class Digest_mts150(Digest_SubDevice):
-    """Digest payload for mts150 subdevice."""
-
-    scheduleBMode: int
-    mts150: _mts150
 
 
 class _mst100(TypedDict):
@@ -289,10 +241,57 @@ class _mst200(TypedDict):
     waDet: list[_mst200_C]
 
 
+class Digest_SubDevice(_Online, ToggleX, mt.IdPayload):
+    """Common fields for subdevices in hub digest."""
+
+    doorWindow: NotRequired[mt.JsonDict]
+    ms100: NotRequired[_ms100]
+    mst: NotRequired[_mst100 | _mst200]
+    mts100: NotRequired[_mts100v3]
+    mts100v3: NotRequired[_mts100v3]
+    mts150: NotRequired[_mts150]
+    smokeAlarm: NotRequired[_gs559]
+    tempHum: NotRequired[mt.JsonDict]
+    tempHumi: NotRequired[_ms130]
+    waterLeak: NotRequired[mt.JsonDict]
+
+
+class Digest_gs559(Digest_SubDevice):
+    """Digest payload for smoke subdevice."""
+
+    smokeAlarm: _gs559
+
+
+class Digest_ms100(Digest_SubDevice):
+    """Digest payload for ms100 subdevice."""
+
+    ms100: _ms100
+
+
+class Digest_ms130(Digest_SubDevice):
+    """Digest payload for ms130 subdevice."""
+
+    tempHumi: _ms130
+
+
+class Digest_mts100v3(Digest_SubDevice):
+    """Digest payload for mts100v3 subdevice."""
+
+    scheduleBMode: int
+    mts100v3: _mts100v3
+
+
+class Digest_mts150(Digest_SubDevice):
+    """Digest payload for mts150 subdevice."""
+
+    scheduleBMode: int
+    mts150: _mts150
+
+
 class Digest_mst(Digest_SubDevice):
     """Digest payload for mst subdevices."""
 
-    mst: "_mst100 | _mst200"
+    mst: _mst100 | _mst200
 
 
 class Digest(TypedDict):
