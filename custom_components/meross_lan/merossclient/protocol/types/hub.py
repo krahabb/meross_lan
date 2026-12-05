@@ -76,7 +76,6 @@ class Mts100_Mode(_Mts100_Mode, mt.IdPayload):
 
 
 class _Mts100_Temperature(TypedDict):
-
     room: int
     currentSet: int
     custom: int
@@ -210,6 +209,38 @@ class Water(SubIdPayload):
     onoff: int  # 1: on, 2: off
 
 
+class _ms130(TypedDict):
+    latestTime: int
+    temp: int
+    humi: int
+
+
+class _mts100v3(TypedDict):
+    mode: int
+
+
+class _mts150(TypedDict):
+    mode: int
+    motorCurLocation: NotRequired[int]
+    motorStartCtr: NotRequired[int]
+    motorTotalPath: NotRequired[int]
+    # TODO: more keys
+
+
+class _mst100(TypedDict):
+    ts: int
+    dura: int
+    wflow: int
+
+
+class _mst200_C(_mst100):
+    channel: int
+
+
+class _mst200(TypedDict):
+    waDet: list[_mst200_C]
+
+
 class Digest_SubDevice(_Online, ToggleX, mt.IdPayload):
     """Common fields for subdevices in hub digest."""
 
@@ -237,20 +268,10 @@ class Digest_ms100(Digest_SubDevice):
     ms100: _ms100
 
 
-class _ms130(TypedDict):
-    latestTime: int
-    temp: int
-    humi: int
-
-
 class Digest_ms130(Digest_SubDevice):
     """Digest payload for ms130 subdevice."""
 
     tempHumi: _ms130
-
-
-class _mts100v3(TypedDict):
-    mode: int
 
 
 class Digest_mts100v3(Digest_SubDevice):
@@ -260,33 +281,11 @@ class Digest_mts100v3(Digest_SubDevice):
     mts100v3: _mts100v3
 
 
-class _mts150(TypedDict):
-    mode: int
-    motorCurLocation: NotRequired[int]
-    motorStartCtr: NotRequired[int]
-    motorTotalPath: NotRequired[int]
-    # TODO: more keys
-
-
 class Digest_mts150(Digest_SubDevice):
     """Digest payload for mts150 subdevice."""
 
     scheduleBMode: int
     mts150: _mts150
-
-
-class _mst100(TypedDict):
-    ts: int
-    dura: int
-    wflow: int
-
-
-class _mst200_C(_mst100):
-    channel: int
-
-
-class _mst200(TypedDict):
-    waDet: list[_mst200_C]
 
 
 class Digest_mst(Digest_SubDevice):
