@@ -4,7 +4,7 @@ from json import JSONDecodeError
 from typing import TYPE_CHECKING, override
 
 from homeassistant.helpers import device_registry as dr
-from homeassistant.util import dt as dt_util
+from homeassistant.util import dt as dt_util, slugify
 
 from .. import const as mlc
 from ..button import PersistentButton
@@ -583,15 +583,6 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                 "the configuration by hitting 'Configure' "
                 "in the integration configuration page"
             )
-        ConfigEntryManager.__init__(
-            self,
-            device_id,
-            api,
-            config_entry,
-            # configure AbstractClient
-            key=config_entry.data.get(mlc.CONF_KEY) or "",  # type: ignore[argument]
-            descriptor=descriptor,  # type: ignore[argument],
-        )
         self.device_registry = api.device_registry
         self.device_entry = api.device_registry.async_get_or_create(
             config_entry_id=config_entry.entry_id,
@@ -620,6 +611,15 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         self.device_timedelta_log_epoch = 0
         self.device_timedelta_config_epoch = 0
         self.profile = None
+        ConfigEntryManager.__init__(
+            self,
+            device_id,
+            api,
+            config_entry,
+            # configure AbstractClient
+            key=config_entry.data.get(mlc.CONF_KEY) or "",  # type: ignore[argument]
+            descriptor=descriptor,  # type: ignore[argument],
+        )
         self.sensor_protocol = ProtocolSensor(None, self)
         PersistentButton(
             None,
@@ -789,6 +789,8 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                 )
 
     # interface: ConfigEntryManager
+    display_name = BaseDevice.display_name
+
     @override
     async def async_setup_entry(
         self, hass: "HomeAssistant", config_entry: "ConfigEntry"
@@ -904,7 +906,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
 
     @override
     def get_logger_name(self) -> str:
-        return f"{self.descriptor.type}_{self.loggable_device_id(self.id)}"
+        return slugify(self.display_name)
 
     @override
     def _trace_opened(self, epoch: float):
