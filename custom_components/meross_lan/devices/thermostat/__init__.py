@@ -119,7 +119,7 @@ class MtsCommonTemperatureExtNumber(MtsCommonTemperatureNumber):
         except AttributeError:
             self.sensor_warning = EnumParser(
                 self,
-                entity_key=f"{self.entity_key}_warning",
+                entity_key=f"{self.ns.slug_end}_warning",
                 ns_value=warning,
             )
         except KeyError:
@@ -132,7 +132,7 @@ class MtsCommonTemperatureExtNumber(MtsCommonTemperatureNumber):
         except AttributeError:
             self.switch = SwitchParser(
                 self,
-                entity_key=f"{self.entity_key}_switch",
+                entity_key=f"{self.ns.slug_end}_switch",
                 ns=self.ns,
                 is_on=self.available,
             )
@@ -216,9 +216,6 @@ class MtsSummerMode(SwitchParser):
     _INIT_key_value = SwitchParser.KeyValue(mc.KEY_MODE)
     _INIT_value_on = mc.MTS200_SUMMERMODE_COOL
     _INIT_value_off = mc.MTS200_SUMMERMODE_HEAT
-    _INIT_entity_key = (
-        f"{mn_t.Appliance_Control_Thermostat_SummerMode.slug}__{_INIT_key_value}"
-    )
 
     SUMMER_MODE_HVAC_MODES = {
         mc.MTS200_SUMMERMODE_HEAT: [
@@ -304,7 +301,6 @@ class MtsHoldAction(SelectParser):
         self.sensor_expire = SensorParser(
             self,
             ns=self.ns,
-            entity_key=f"{self.ns.slug}__{mc.KEY_EXPIRE}",
             key_value=SensorParser.KeyValue(mc.KEY_EXPIRE),
             name="Hold expire",
             device_class=SensorParser.DeviceClass.TIMESTAMP,

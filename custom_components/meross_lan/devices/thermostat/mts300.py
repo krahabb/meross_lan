@@ -69,7 +69,6 @@ class Mts300Climate(MtsThermostatClimate):
 
         _INIT_ns = mn.Appliance_Config_Sensor_Association
         _INIT_key_value = SelectParser.KeyValue(mc.KEY_TEMP, _INIT_ns.slug_end)
-        _INIT_entity_key = f"{_INIT_ns.slug}__{_INIT_key_value}"
 
         _attr_entity_category = SelectParser.EntityCategory.DIAGNOSTIC
         _attr_name = "Sensor Association"

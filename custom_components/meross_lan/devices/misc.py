@@ -56,7 +56,6 @@ class DeviceCfgParser(MappingParser):
     _INIT_parser_defs = {
         mc.KEY_CALIBRATECFG: {
             mc.KEY_HUMI: NumberParser.DEF(
-                entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{mc.KEY_CALIBRATECFG}_{mc.KEY_HUMI}",
                 device_scale=10,
                 device_class=NumberParser.DeviceClass.HUMIDITY,
                 translation_key="calibration_humidity",
@@ -65,7 +64,6 @@ class DeviceCfgParser(MappingParser):
                 native_step=1,
             ),
             mc.KEY_TEMP: NumberParser.DEF(
-                entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{mc.KEY_CALIBRATECFG}_{mc.KEY_TEMP}",
                 device_scale=100,
                 device_class=NumberParser.DeviceClass.TEMPERATURE,
                 translation_key="calibration_temperature",
@@ -76,7 +74,6 @@ class DeviceCfgParser(MappingParser):
         },
         mc.KEY_TIMECFG: {
             mc.KEY_AM: SelectParser.DEF(
-                entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{mc.KEY_TIMECFG}_{mc.KEY_AM}",
                 options_map={1: "12_hours", 2: "24_hours"},
             )
         },
@@ -90,7 +87,6 @@ class DeviceCfgParser(MappingParser):
             ),
             # This doesn't appear in ms130 but it seems to be available in mst devices
             mc.KEY_UNITTYPE: SelectParser.DEF(
-                entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{mc.KEY_UNITCFG}_{mc.KEY_UNITTYPE}",
                 options_map={1: "us_customary", 2: "metric"},
             ),
         },
@@ -128,7 +124,6 @@ class LedMode(SelectParser):
 
     _INIT_ns = mn.Appliance_System_LedMode
     _INIT_key_value = SelectParser.KeyValue(mc.KEY_MODE)
-    _INIT_entity_key = f"{_INIT_ns.slug}__{_INIT_key_value}"
 
     _INIT_options_map = {
         0: "off",

@@ -354,11 +354,14 @@ class Hub(mld.Device):
 class SubDevice(mld.BaseDevice, device.SubDevice, device.NamespaceParser):
     """
     Class for a physical subdevice registered with a Hub device.
-    This class acts as the 'main entity' behavior (thermostat for mts valves or a in
-    general a sensor for the msXXX line of subdevices like ms100 or so).
+    This class acts as the 'main entity' behavior (thermostat for mts valves or
+    a sensor for the msXXX line of subdevices like ms100 or so).
     """
 
     if TYPE_CHECKING:
+        _INIT_entity_key: Final[None]
+        """SubDevices 'id' are better preserved 'as they are' i.e. representing subid for the device even if the
+        class is itself a (Mixin) ValueParser entity where we'd like to apply our 'rule-based' id/entity_key."""
         NS_HUB: ClassVar[Iterable[Namespace]]
         """Namespaces to be registered for this subdevice. Every (sub)class can declare
         its own needs and SubDevice.__init__ will automatically add (self) parser registration
@@ -374,6 +377,8 @@ class SubDevice(mld.BaseDevice, device.SubDevice, device.NamespaceParser):
         mn_h.Appliance_Hub_SubDevice_Beep,
         mn_h.Appliance_Hub_SubDevice_Version,
     )
+
+    _INIT_entity_key = None
 
     _SLOTS = ("key_digest",)
 
@@ -575,9 +580,6 @@ class SubDevice(mld.BaseDevice, device.SubDevice, device.NamespaceParser):
             self,
             SwitchParser(
                 self,
-                entity_key=(
-                    f"{mn_h.Appliance_Hub_SubDevice_Beep.slug}__{SwitchParser._INIT_key_value}"
-                ),
                 ns=mn_h.Appliance_Hub_SubDevice_Beep,
                 name="Beep alarm",
                 ns_value=payload[mc.KEY_ONOFF],

@@ -62,18 +62,9 @@ class ConfigAlarm(MappingParser):
     HANDLER_CHANNELS = (0,)
 
     _INIT_parser_defs = {
-        mc.KEY_ENABLE: SwitchParser.DEF(
-            entity_key=f"{mn.Appliance_Config_Alarm.slug}__{mc.KEY_ENABLE}",
-        ),
-        mc.KEY_SONG: SelectParser.DEF(
-            entity_key=f"{mn.Appliance_Config_Alarm.slug}__{mc.KEY_SONG}",
-            options_map=mc.CONFIG_ALARM_SONGS,
-        ),
-        mc.KEY_VOLUME: NumberParser.DEF(
-            entity_key=f"{mn.Appliance_Config_Alarm.slug}__{mc.KEY_VOLUME}",
-            native_min_value=0,
-            native_max_value=100,
-        ),
+        mc.KEY_ENABLE: SwitchParser.DEF(),
+        mc.KEY_SONG: SelectParser.DEF(options_map=mc.CONFIG_ALARM_SONGS),
+        mc.KEY_VOLUME: NumberParser.DEF(native_min_value=0, native_max_value=100),
     }
 
 
@@ -84,12 +75,7 @@ class ControlAlarm(MappingParser):
     _INIT_excluded_keys = MappingParser._INIT_excluded_keys + ("source",)
     _INIT_parser_defs = {
         mc.KEY_EVENT: {
-            _key: {
-                mc.KEY_VALUE: Siren.DEF(
-                    entity_key=f"{mn.Appliance_Control_Alarm.slug}__{mc.KEY_EVENT}_{_key}_{mc.KEY_VALUE}",
-                    name=f"{_key.capitalize()} event",
-                ),
-            }
+            _key: {mc.KEY_VALUE: Siren.DEF(name=f"{_key.capitalize()} event")}
             for _key in (
                 mc.KEY_DEMOLISH,
                 mc.KEY_INTERCONN,

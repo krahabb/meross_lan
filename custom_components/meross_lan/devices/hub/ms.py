@@ -313,19 +313,16 @@ class ms130(ms100):
         KEY_MS130CFG: {
             KEY_BL: {
                 KEY_BRI: SelectParser.DEF(
-                    entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{KEY_MS130CFG}_{KEY_BL}_{KEY_BRI}",
                     name="Backlight brightness",
                     options_map={1: "Low", 2: "Medium", 3: "High"},
                 ),
                 KEY_LV: NumberParser.DEF(
-                    entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{KEY_MS130CFG}_{KEY_BL}_{KEY_LV}",
                     name="Backlight level",
                     native_min_value=1,
                     native_max_value=18,
                     native_step=1,
                 ),
                 KEY_SLEEP: NumberParser.DEF(
-                    entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{KEY_MS130CFG}_{KEY_BL}_{KEY_SLEEP}",
                     name="Backlight sleep",
                     device_class=NumberParser.DeviceClass.DURATION,
                     native_unit_of_measurement=mlc.hac.UnitOfTime.SECONDS,

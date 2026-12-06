@@ -97,7 +97,7 @@ class Entity(Loggable, entity.Entity if TYPE_CHECKING else object):
         is_diagnostic: bool
         """Tells if this entity has been created as part of the 'create_diagnostic_entities' config"""
 
-        id: Final[str | int | mn.Namespace]  # type: ignore[override]
+        id: Final[str | int]  # type: ignore[override]
         parent: Final[ConfigEntryManager]  # type: ignore[override]
         _INIT_entity_key: ClassVar[str | None]
         entity_key: Final[str | None]
@@ -402,12 +402,25 @@ class ValueParser(handler.ValueParser, ParserEntity):
 
     if TYPE_CHECKING:
 
+        ENTITY_KEY_DEFAULT: Final[str]
+
         type InitArgs = ParserEntity.InitArgs
 
         class Args(ParserEntity.Args, handler.ValueParser.Args):
             pass
 
-        def __init__(self, *args: *InitArgs, **kwargs: Unpack[Args]): ...
+    ENTITY_KEY_DEFAULT = "__default"
+    _INIT_entity_key = ENTITY_KEY_DEFAULT
+
+    def __init__(self, *args: *InitArgs, **kwargs: Unpack[Args]):
+        if ("entity_key" not in kwargs) and (
+            self._INIT_entity_key is self.ENTITY_KEY_DEFAULT
+        ):
+            # provide a 'regular' rule-based entity_key
+            ns = kwargs.get("ns") or self._INIT_ns
+            key_value = kwargs.get("key_value") or self._INIT_key_value
+            kwargs["entity_key"] = f"{ns.slug}__{key_value}"
+        super().__init__(*args, **kwargs)
 
     @override
     def update_device_value(self, device_value, /) -> bool | None:

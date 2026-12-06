@@ -348,8 +348,6 @@ class RollerShutterAdjustSwitch(SwitchParser):
     _INIT_value_on = 1
     _INIT_value_off = 2
 
-    _INIT_entity_key = f"{mn.Appliance_RollerShutter_Adjust.slug}__{_INIT_key_value}"
-
     _attr_name = "Auto Calibration"
 
     @override

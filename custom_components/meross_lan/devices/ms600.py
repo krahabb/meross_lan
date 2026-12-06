@@ -30,7 +30,7 @@ class PresenceConfigMode(SelectParser):
 class PresenceSensor(SensorParser):
     """ms600 presence sensor."""
 
-    _INIT_entity_key = f"sensor_{mc.KEY_PRESENCE}"  # backward compatibility
+    _INIT_entity_key = "sensor_presence"  # backward compatibility
     _attr_name = "Presence"
 
     __slots__ = (
@@ -49,7 +49,7 @@ class PresenceSensor(SensorParser):
         SensorParser.__init__(self, id, device, **kwargs)
         self.sensor_distance = SensorParser(
             self,
-            entity_key=f"{self.entity_key}_distance",
+            entity_key="sensor_presence_distance",
             device_scale=1000,
             device_class=SensorParser.DeviceClass.DISTANCE,
             native_unit_of_measurement=mlc.hac.UnitOfLength.METERS,
@@ -58,12 +58,12 @@ class PresenceSensor(SensorParser):
         )
         self.binary_sensor_motion = BinarySensorEntity(
             self,
-            entity_key=f"{self.entity_key}_motion",
+            entity_key="sensor_presence_motion",
             device_class=BinarySensorEntity.DeviceClass.MOTION,
         )
         self.sensor_times = SensorParser(
             self,
-            entity_key=f"{self.entity_key}_times",
+            entity_key="sensor_presence_times",
             name="Presence times",
         )
 
@@ -164,7 +164,6 @@ class PresenceConfigParser(MappingParser):
         sensor_presence = PresenceSensor(
             0,
             device,
-            entity_key=f"sensor_{mc.KEY_PRESENCE}",
             index=index,
             device_info=device.get_device_entry_info(0),
         )

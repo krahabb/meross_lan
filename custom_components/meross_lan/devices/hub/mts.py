@@ -263,9 +263,6 @@ class mts100(SubDevice, MtsClimate):
             self,
             SwitchParser(
                 self,
-                entity_key=(
-                    f"{mn_h.Appliance_Hub_SubDevice_Lock.slug}__{mc.KEY_STATE}"
-                ),
                 ns=mn_h.Appliance_Hub_SubDevice_Lock,
                 key_value=SwitchParser.KeyValue(mc.KEY_STATE),
                 name="Child lock",
@@ -343,7 +340,6 @@ class mts150(mts100):
 
         _INIT_ns = mn_h.Appliance_Hub_Mts100_Config
         _INIT_key_value = SelectParser.KeyValue(mc.KEY_PID, mc.KEY_GRADE)
-        _INIT_entity_key = f"{_INIT_ns.slug}__{_INIT_key_value}"
         _INIT_options_map = {
             0: Option.DEFAULT,
             1: Option.LOW,
@@ -403,11 +399,7 @@ class mts150(mts100):
                         self,
                         _key,
                         NumberParser(
-                            self,
-                            entity_key=f"{self.ns.slug}__{key_value}",
-                            ns=self.ns,
-                            key_value=key_value,
-                            ns_value=value,
+                            self, ns=self.ns, key_value=key_value, ns_value=value
                         ),
                     )
 

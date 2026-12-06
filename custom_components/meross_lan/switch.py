@@ -78,6 +78,8 @@ class Toggle(SwitchParser):
 
 class ToggleX(SwitchParser):
 
+    _INIT_entity_key = None
+
     # HA core entity attributes:
     _attr_device_class = SwitchEntity.DeviceClass.OUTLET
     _attr_entity_category = None

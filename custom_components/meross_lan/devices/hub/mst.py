@@ -28,19 +28,16 @@ class mst(SubDevice):
         KEY_MSTCFG: {
             mc.KEY_CALIBRATION: {
                 mc.KEY_ONOFF: SwitchParser.DEF(
-                    entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{KEY_MSTCFG}_{mc.KEY_CALIBRATION}_{mc.KEY_ONOFF}",
                     value_on=1,
                     value_off=2,
                     name="Calibration on/off",
                 ),
                 KEY_WACON: NumberParser.DEF(
-                    entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{KEY_MSTCFG}_{mc.KEY_CALIBRATION}_{KEY_WACON}",
                     name="Calibration water consumption",
                     native_unit_of_measurement=mlc.hac.UnitOfVolume.MILLILITERS,
                 ),
             },
             KEY_DURA: NumberParser.DEF(
-                entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{KEY_MSTCFG}_{KEY_DURA}",
                 name="Watering duration",
                 device_class=NumberParser.DEVICE_CLASS_DURATION,
                 native_unit_of_measurement=mlc.hac.UnitOfTime.SECONDS,
@@ -51,7 +48,6 @@ class mst(SubDevice):
                 native_step=1,
             ),
             KEY_WFM: SwitchParser.DEF(
-                entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{KEY_MSTCFG}_{KEY_WFM}",
                 value_on=1,
                 value_off=2,
                 name="Water flow measurement",
@@ -63,7 +59,6 @@ class mst(SubDevice):
         """Switch to turn on/off the MST valve."""
 
         _INIT_ns = mn_h.Appliance_Control_Water
-        _INIT_entity_key = f"{_INIT_ns.slug}__{SwitchParser._INIT_key_value}"
         _INIT_value_on = 1
         _INIT_value_off = 2
 
@@ -72,7 +67,6 @@ class mst(SubDevice):
     class WaterFlowSensor(BinarySensorParser):
         _INIT_ns = mn_h.Appliance_Control_WaterEvent
         _INIT_key_value = BinarySensorParser.KeyValue(KEY_WFLOW)
-        _INIT_entity_key = f"{_INIT_ns.slug}__{_INIT_key_value}"
         _INIT_value_on = 2
         _INIT_value_off = 1
         _attr_device_class = BinarySensorParser.DeviceClass.PROBLEM
