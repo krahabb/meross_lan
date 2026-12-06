@@ -1,3 +1,4 @@
+from functools import cached_property
 from typing import TYPE_CHECKING, override
 
 from homeassistant.components import switch
@@ -70,10 +71,13 @@ class PhysicalLockSwitch(SwitchParser):
 
 class Toggle(SwitchParser):
 
-    _INIT_entity_key = "0"  # used to keep unique_id compatibility with legacy versions
     # HA core entity attributes:
     _attr_device_class = SwitchEntity.DeviceClass.OUTLET
     _attr_entity_category = None
+
+    @cached_property
+    def unique_id(self) -> str | None:
+        return f"{self.parent.id}_0"  # LEGACY
 
 
 class ToggleX(SwitchParser):
