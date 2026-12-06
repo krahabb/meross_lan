@@ -66,7 +66,11 @@ class SwitchParser(mle.BinaryParser, SwitchEntity):
 
 class PhysicalLockSwitch(SwitchParser):
 
-    _INIT_entity_key = mc.KEY_LOCK
+    _attr_name = "Lock"
+
+    @cached_property
+    def unique_id(self) -> str | None:
+        return f"{self.parent.id}_{self.index.slug}_lock"  # LEGACY
 
 
 class Toggle(SwitchParser):
