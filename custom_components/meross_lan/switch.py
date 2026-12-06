@@ -73,6 +73,7 @@ class Toggle(SwitchParser):
 
     # HA core entity attributes:
     _attr_device_class = SwitchEntity.DeviceClass.OUTLET
+    _attr_name = None
     _attr_entity_category = None
 
     @cached_property
