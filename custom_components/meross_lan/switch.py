@@ -73,7 +73,7 @@ class Toggle(SwitchParser):
 
     # HA core entity attributes:
     _attr_device_class = SwitchEntity.DeviceClass.OUTLET
-    _attr_name = None
+    _attr_name = None  # primary entity for the device (HA core semantic)
     _attr_entity_category = None
 
     @cached_property
@@ -83,11 +83,14 @@ class Toggle(SwitchParser):
 
 class ToggleX(SwitchParser):
 
-    _INIT_entity_key = None
-
     # HA core entity attributes:
     _attr_device_class = SwitchEntity.DeviceClass.OUTLET
+    _attr_name = None  # primary entity for the device (HA core semantic)
     _attr_entity_category = None
+
+    @cached_property
+    def unique_id(self) -> str | None:
+        return f"{self.parent.id}_{self.index.slug}"  # LEGACY
 
     @classmethod
     @override

@@ -1357,6 +1357,17 @@
 # ---
 # name: test_entities[0123456789012345678901234567890E]
   dict({
+    '0_appliance_control_togglex__onoff': dict({
+      'class': <class 'custom_components.meross_lan.switch.ToggleX'>,
+      'device_class': <SwitchDeviceClass.OUTLET: 'outlet'>,
+      'index': SimpleIndexValue({
+        'channel': 0,
+      }),
+      'key_value': ('onoff',),
+      'ns': Namespace(Appliance.Control.ToggleX, key=togglex, index=channel),
+      'supported_features': None,
+      'unique_id': '0123456789012345678901234567890E_0',
+    }),
     'button_refresh': dict({
       'class': <class 'custom_components.meross_lan.button.PersistentButton'>,
       'device_class': <ButtonDeviceClass.UPDATE: 'update'>,
@@ -1476,17 +1487,6 @@
       'options': None,
       'supported_features': None,
       'unique_id': '0123456789012345678901234567890E_voltage',
-    }),
-    0: dict({
-      'class': <class 'custom_components.meross_lan.switch.ToggleX'>,
-      'device_class': <SwitchDeviceClass.OUTLET: 'outlet'>,
-      'index': SimpleIndexValue({
-        'channel': 0,
-      }),
-      'key_value': ('onoff',),
-      'ns': Namespace(Appliance.Control.ToggleX, key=togglex, index=channel),
-      'supported_features': None,
-      'unique_id': '0123456789012345678901234567890E_0',
     }),
   })
 # ---
@@ -6449,6 +6449,17 @@
 # ---
 # name: test_entities[01234567890123456789012345678918]
   dict({
+    '0_appliance_control_togglex__onoff': dict({
+      'class': <class 'custom_components.meross_lan.switch.ToggleX'>,
+      'device_class': <SwitchDeviceClass.OUTLET: 'outlet'>,
+      'index': SimpleIndexValue({
+        'channel': 0,
+      }),
+      'key_value': ('onoff',),
+      'ns': Namespace(Appliance.Control.ToggleX, key=togglex, index=channel),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678918_0',
+    }),
     'button_refresh': dict({
       'class': <class 'custom_components.meross_lan.button.PersistentButton'>,
       'device_class': <ButtonDeviceClass.UPDATE: 'update'>,
@@ -6528,17 +6539,6 @@
       'options': None,
       'supported_features': None,
       'unique_id': '01234567890123456789012345678918_signal_strength',
-    }),
-    0: dict({
-      'class': <class 'custom_components.meross_lan.switch.ToggleX'>,
-      'device_class': <SwitchDeviceClass.OUTLET: 'outlet'>,
-      'index': SimpleIndexValue({
-        'channel': 0,
-      }),
-      'key_value': ('onoff',),
-      'ns': Namespace(Appliance.Control.ToggleX, key=togglex, index=channel),
-      'supported_features': None,
-      'unique_id': '01234567890123456789012345678918_0',
     }),
     1: dict({
       'class': <class 'custom_components.meross_lan.light.Light'>,
@@ -6671,6 +6671,17 @@
 # ---
 # name: test_entities[0123456789012345678901234567891A]
   dict({
+    '0_appliance_control_togglex__onoff': dict({
+      'class': <class 'custom_components.meross_lan.switch.ToggleX'>,
+      'device_class': <SwitchDeviceClass.OUTLET: 'outlet'>,
+      'index': SimpleIndexValue({
+        'channel': 0,
+      }),
+      'key_value': ('onoff',),
+      'ns': Namespace(Appliance.Control.ToggleX, key=togglex, index=channel),
+      'supported_features': None,
+      'unique_id': '0123456789012345678901234567891A_0',
+    }),
     'appliance_system_ledmode__mode': dict({
       'class': <class 'custom_components.meross_lan.devices.misc.LedMode'>,
       'device_class': None,
@@ -6805,17 +6816,6 @@
       'options': None,
       'supported_features': None,
       'unique_id': '0123456789012345678901234567891A_voltage',
-    }),
-    0: dict({
-      'class': <class 'custom_components.meross_lan.switch.ToggleX'>,
-      'device_class': <SwitchDeviceClass.OUTLET: 'outlet'>,
-      'index': SimpleIndexValue({
-        'channel': 0,
-      }),
-      'key_value': ('onoff',),
-      'ns': Namespace(Appliance.Control.ToggleX, key=togglex, index=channel),
-      'supported_features': None,
-      'unique_id': '0123456789012345678901234567891A_0',
     }),
   })
 # ---
@@ -8106,6 +8106,17 @@
 # ---
 # name: test_entities[01234567890123456789012345678920]
   dict({
+    '0_appliance_control_togglex__onoff': dict({
+      'class': <class 'custom_components.meross_lan.switch.ToggleX'>,
+      'device_class': <SwitchDeviceClass.OUTLET: 'outlet'>,
+      'index': SimpleIndexValue({
+        'channel': 0,
+      }),
+      'key_value': ('onoff',),
+      'ns': Namespace(Appliance.Control.ToggleX, key=togglex, index=channel),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678920_0',
+    }),
     'button_refresh': dict({
       'class': <class 'custom_components.meross_lan.button.PersistentButton'>,
       'device_class': <ButtonDeviceClass.UPDATE: 'update'>,
@@ -8185,17 +8196,6 @@
       'options': None,
       'supported_features': None,
       'unique_id': '01234567890123456789012345678920_signal_strength',
-    }),
-    0: dict({
-      'class': <class 'custom_components.meross_lan.switch.ToggleX'>,
-      'device_class': <SwitchDeviceClass.OUTLET: 'outlet'>,
-      'index': SimpleIndexValue({
-        'channel': 0,
-      }),
-      'key_value': ('onoff',),
-      'ns': Namespace(Appliance.Control.ToggleX, key=togglex, index=channel),
-      'supported_features': None,
-      'unique_id': '01234567890123456789012345678920_0',
     }),
   })
 # ---
@@ -9312,6 +9312,17 @@
 # ---
 # name: test_entities[01234567890123456789012345678924]
   dict({
+    '0_appliance_control_togglex__onoff': dict({
+      'class': <class 'custom_components.meross_lan.switch.ToggleX'>,
+      'device_class': <SwitchDeviceClass.OUTLET: 'outlet'>,
+      'index': SimpleIndexValue({
+        'channel': 0,
+      }),
+      'key_value': ('onoff',),
+      'ns': Namespace(Appliance.Control.ToggleX, key=togglex, index=channel),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678924_0',
+    }),
     '0_consumptionH': dict({
       'class': <class 'custom_components.meross_lan.devices.mss.ConsumptionHSensor'>,
       'device_class': <SensorDeviceClass.ENERGY: 'energy'>,
@@ -9470,17 +9481,6 @@
       'options': None,
       'supported_features': None,
       'unique_id': '01234567890123456789012345678924_voltage',
-    }),
-    0: dict({
-      'class': <class 'custom_components.meross_lan.switch.ToggleX'>,
-      'device_class': <SwitchDeviceClass.OUTLET: 'outlet'>,
-      'index': SimpleIndexValue({
-        'channel': 0,
-      }),
-      'key_value': ('onoff',),
-      'ns': Namespace(Appliance.Control.ToggleX, key=togglex, index=channel),
-      'supported_features': None,
-      'unique_id': '01234567890123456789012345678924_0',
     }),
   })
 # ---
