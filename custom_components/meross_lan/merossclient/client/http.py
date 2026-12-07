@@ -71,14 +71,6 @@ class HttpClient(AbstractClient):
     # concurrent http sessions to the same device.
     _SESSION = None
 
-    # In general, TimeoutError is better regarded as a sign of temporary unavailability since it happens here
-    # and there we hit the timeout but the device would nevertheless respond if queried again.
-    # A TimeoutError on these abilities instead would directly disconnect the device.
-    CRITICAL_TIMEOUT_NAMESPACES = (
-        mn.Appliance_System_All,
-        mn.Appliance_System_Ability,
-    )
-
     @staticmethod
     def _get_or_create_client_session():
         if not HttpClient._SESSION:
@@ -273,10 +265,8 @@ class HttpClient(AbstractClient):
             raise MerossTransportError(self, request=request) from e
         except TimeoutError as e:
             # Likely the same as ServerDisconnectedError but this could be more generic
-            if self.is_connected and (
-                request.namespace in self.CRITICAL_TIMEOUT_NAMESPACES
-            ):
-                self.on_disconnect()
+            if self.is_connected:
+                self._timedout(request)
             raise MerossTransportError(self, request=request) from e
         except Exception as e:
             # Any exception here should be regarded as not really expected

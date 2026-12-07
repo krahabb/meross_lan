@@ -600,32 +600,35 @@ class Device(PhysicalDevice):
                 self.polling_epoch = epoch = self.time()  # type: ignore[assignment]
                 if self.is_connected:
                     # perform some heartbeats in case
-                    if (http := self.http) and (
-                        (epoch - http.last_tx_epoch) > self.HEARTBEAT_TIMEOUT
-                    ):
-                        try:
-                            self.handler_all.handle(
-                                await http.async_request(
-                                    *self.handler_all.polling_request
+                    for client in self._clients.values():
+                        if client.can_request and (
+                            client.timedout_messages
+                            or (
+                                (
+                                    (epoch - client.last_rx_epoch)
+                                    > self.HEARTBEAT_TIMEOUT
+                                )
+                                and (
+                                    (epoch - client.last_tx_epoch)
+                                    > self.HEARTBEAT_TIMEOUT
                                 )
                             )
-                        except MerossTransportError as e:
-                            pass
-
-                    if (
-                        (mqtt := self.mqtt)
-                        and mqtt.connection.can_request
-                        and ((epoch - mqtt.last_rx_epoch) > self.HEARTBEAT_TIMEOUT)
-                        and ((epoch - mqtt.last_tx_epoch) > self.HEARTBEAT_TIMEOUT)
-                    ):
-                        try:
-                            self.handler_all.handle(
-                                await mqtt.async_request(
-                                    *self.handler_all.polling_request
+                        ):
+                            try:
+                                self.handler_all.handle(
+                                    await client.async_request(
+                                        *self.handler_all.polling_request
+                                    )
                                 )
-                            )
-                        except MerossTransportError as e:
-                            pass
+                            except MerossTransportError as e:
+                                # Performing NS_ALL request on a client which is experiencing timedout_messages will
+                                # definitely mark it as disconnected thus disconnecting the whole device (eventually)
+                                if not self.is_connected:
+                                    raise
+                                continue
+                            # Only do a single (succesfull) client check per polling cycle in order to avoid
+                            # performing multiple NS_ALL requests
+                            break
 
                 else:  # offline
                     await self.async_connect()

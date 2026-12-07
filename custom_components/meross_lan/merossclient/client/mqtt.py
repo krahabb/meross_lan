@@ -209,6 +209,11 @@ class AbstractMQTTConnection(AbstractClient):
                     request, client=self, **kwargs
                 )
             except MerossTransportError as e:
+                if self.is_connected:
+                    if isinstance(e.cause, TimeoutError):
+                        self._timedout(request)
+                    else:
+                        self.on_disconnect()
                 raise MerossTransportError(self, request=request) from e
             return self.on_rx(response)
 

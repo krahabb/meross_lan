@@ -105,6 +105,7 @@ class AbstractClient(logging.Loggable):
             pass
 
         TRANSPORT: Final[Transport]
+        CRITICAL_TIMEOUT_NAMESPACES: Iterable
 
         # defaults for message construction
         key: str
@@ -119,6 +120,9 @@ class AbstractClient(logging.Loggable):
         last_tx_epoch: float
         last_rx_message: MerossMessage | None
         last_rx_epoch: float
+        timedout_messages: Final[int]
+        """Number of consecutive timedout requests while 'is_connected'.
+        Used to lazily detect connection health for MQTT and HTTP."""
 
         connect_broadcast: Final[Broadcast[None, Self]]
         disconnect_broadcast: Final[Broadcast[None, Self]]
@@ -139,6 +143,14 @@ class AbstractClient(logging.Loggable):
 
     TRANSPORT = Transport.AUTO
 
+    # In general, TimeoutError is better regarded as a sign of temporary unavailability since it happens here
+    # and there we hit the timeout but the device would nevertheless respond if queried again.
+    # A TimeoutError on these abilities instead would directly disconnect the device. See '_timedout(...)'
+    CRITICAL_TIMEOUT_NAMESPACES = (
+        mn.Appliance_System_All,
+        mn.Appliance_System_Ability,
+    )
+
     _INIT_key = mc.EMPTY_KEY
     _INIT_from_ = mc.HEADER_FROM_DEFAULT
     _INIT_timeout = 10
@@ -157,6 +169,7 @@ class AbstractClient(logging.Loggable):
         "last_tx_epoch",
         "last_rx_message",
         "last_rx_epoch",
+        "timedout_messages",
         "connect_broadcast",
         "disconnect_broadcast",
         "tx_broadcast",
@@ -176,6 +189,7 @@ class AbstractClient(logging.Loggable):
         self.last_tx_epoch = 0
         self.last_rx_message = None
         self.last_rx_epoch = 0
+        self.timedout_messages = 0
         self.connect_broadcast = self.Broadcast(self)
         self.disconnect_broadcast = self.Broadcast(self)
         self.tx_broadcast = self.Broadcast(self)
@@ -206,6 +220,7 @@ class AbstractClient(logging.Loggable):
     def on_disconnect(self, /):
         """Signals client disconnection."""
         self.is_connected = False  # type: ignore[assignment]
+        self.timedout_messages = 0  # type: ignore[assignment]
         self.log(logging.DEBUG, "Disconnected")
         self.disconnect_broadcast.broadcast(self)
 
@@ -232,6 +247,7 @@ class AbstractClient(logging.Loggable):
         """
         if not self.is_connected:
             self.on_connect()
+        self.timedout_messages = 0  # type: ignore[assignment]
         self.last_rx_message = message
         self.last_rx_epoch = self.time()
         # By design: we only log when no rx_broadcast listeners are present
@@ -281,6 +297,21 @@ class AbstractClient(logging.Loggable):
         del self.device  # type: ignore[assignment]
         self.log(self.DEBUG, "Removed client")
         self.configure_logger()
+
+    def _timedout(self, request: "MerossMessage", /):
+        """Called by HTTP and MQTT implementations to take note the last request timed out
+        in order to setup a mechanism to 'finally' detect and mark the connection as disconnected.
+        This is needed since most of the times, a TimeoutError in a transaction is not an indication of
+        a disconnected client/device, while it could just be 'transient'."""
+        # assert self.is_connected
+        if request.namespace in self.CRITICAL_TIMEOUT_NAMESPACES:
+            self.on_disconnect()
+            return
+        self.timedout_messages += 1  # type: ignore[assignment]
+        # As of now, this is just a passive counting mechanism which is then
+        # monitored in Device._async_poll to manage the connection health.
+        # An idea to improve connection status detection would be to check if 'timedout_messages'
+        # and/or 'last_rx_epoch' (in a timer callback) overflow a configured threshold
 
     @property
     def can_request(self):
