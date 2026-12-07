@@ -15,6 +15,7 @@ from ..misc import DeviceCfgParser
 if TYPE_CHECKING:
     from typing import Any, Callable, ClassVar, Final, Unpack
 
+    from ...helpers.device import Device
     from ...merossclient.protocol import types as mt
     from .mts200 import Mts200Climate
 
@@ -55,6 +56,30 @@ class ScreenBrightness(MappingParser):
             icon="mdi:monitor-dashboard",
         ),
     }
+
+    def __init__(
+        self,
+        id: int,
+        parent: "Device",
+        /,
+        **kwargs: "Unpack[MappingParser.Args]",
+    ):
+        # 'operation' and 'standby' are always carried in the payload: pre-create
+        # their entities so they're available at device setup (the others are
+        # lazily created when the key is found in the payload)
+        ns = kwargs["ns"]
+        index = kwargs["index"]
+        kwargs["parsers"] = {
+            key: self._INIT_parser_defs[key](
+                id,
+                parent,
+                ns=ns,
+                index=index,
+                key_value=MappingParser.KeyValue(key),
+            )
+            for key in (mc.KEY_OPERATION, mc.KEY_STANDBY)
+        }
+        MappingParser.__init__(self, id, parent, **kwargs)
 
 
 class MtsCommonTemperatureNumber(NumberParser):
@@ -234,24 +259,23 @@ class MtsSummerMode(SwitchParser):
                 raise
 
 
-class MtsWindowOpened(BinarySensorParser):
-    # Specialized binary sensor for Thermostat.WindowOpened entity used in Mts200-Mts960(maybe).
-
-    _INIT_entity_key = mc.KEY_WINDOWOPENED
-    _INIT_key_value = BinarySensorParser.KeyValue(mc.KEY_STATUS)
-
-    _attr_device_class = BinarySensorParser.DeviceClass.WINDOW
-
-
-class MtsWindowOpenedParser(MappingParser):
+class MtsWindowOpened(MappingParser):
     """Appliance.Control.Thermostat.WindowOpened:
     {"windowOpened": [{"channel": 0, "status": 0, "detect": 1, "lmTime": 1794077090}]}
     - status: window open state
     - detect (mts215b): open window detection enabled
     """
 
+    class StatusBinarySensor(BinarySensorParser):
+        # Specialized binary sensor for Thermostat.WindowOpened entity used in Mts200-Mts960(maybe).
+
+        _INIT_entity_key = mc.KEY_WINDOWOPENED
+        _INIT_key_value = BinarySensorParser.KeyValue(mc.KEY_STATUS)
+
+        _attr_device_class = BinarySensorParser.DeviceClass.WINDOW
+
     _INIT_parser_defs = {
-        mc.KEY_STATUS: MtsWindowOpened,
+        mc.KEY_STATUS: StatusBinarySensor,
         mc.KEY_DETECT: SwitchParser.DEF(icon="mdi:window-open-variant"),
     }
 

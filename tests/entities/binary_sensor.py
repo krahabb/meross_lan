@@ -37,7 +37,9 @@ class EntityTest(EntityComponentTest):
             # but we use this namespace to detect presence capability (ms600)
             BinarySensorEntity,
         ],
-        mn_t.Appliance_Control_Thermostat_WindowOpened: [MtsWindowOpened],
+        mn_t.Appliance_Control_Thermostat_WindowOpened: [
+            MtsWindowOpened.StatusBinarySensor
+        ],
     }
 
     HUB_SUBDEVICES_ENTITIES = {

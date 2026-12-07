@@ -418,7 +418,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             ".devices.thermostat.MtsSummerMode"
         ),
         mn.thermostat.Appliance_Control_Thermostat_WindowOpened: NamespaceHandler.Factory(
-            ".devices.thermostat.MtsWindowOpenedParser"
+            ".devices.thermostat.MtsWindowOpened"
         ),
         # GarageDoor ns order mattters: MultipleConfig needs to be before Config and State (as last) will definitely use them
         mn.Appliance_GarageDoor_MultipleConfig: NamespaceHandler.Factory(

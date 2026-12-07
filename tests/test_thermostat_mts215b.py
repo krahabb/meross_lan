@@ -162,3 +162,21 @@ async def test_mts200_without_new_features(request, hass: "HomeAssistant"):
         device = device_context.device
         assert _get_entity(device, KEY_CALIBRATION_HUMIDITY) is None
         assert _get_entity(device, KEY_STANDBYVIEW) is None
+
+
+async def test_mts215b_screen_brightness_precreated(request, hass: "HomeAssistant"):
+    """Screen brightness numbers are pre-created at device setup (i.e. even without
+    any Screen.Brightness payload received) while 'standbyView' is only built when
+    the key is found in the payload."""
+    emulator = helpers.build_emulator(mc.TYPE_MTS215B)
+    # the emulated device doesn't answer Appliance.Control.Screen.Brightness
+    emulator.namespaces.pop(mn.Appliance_Control_Screen_Brightness)
+    async with helpers.DeviceContext(
+        request, hass, emulator, auto_poll=True
+    ) as device_context:
+        device = device_context.device
+        for entity_key in ("screenbrightness_operation", "screenbrightness_standby"):
+            entity = _get_entity(device, entity_key)
+            assert entity, entity_key
+            assert entity.native_value is None
+        assert _get_entity(device, KEY_STANDBYVIEW) is None
