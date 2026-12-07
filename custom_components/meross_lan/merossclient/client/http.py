@@ -195,39 +195,44 @@ class HttpClient(AbstractClient):
         # when this timeout is transient. This will lead to a total timeout
         # (for the caller) exceeding the value(s) actually set in timeout.
         # The following implementation follows suggestions by @willdood as
-        # discussed in #681
-        retried_total_timeout = False
-        connect_timeout = 1
-        assert timeout > connect_timeout
+        # discussed in #681.
+        # 2026-12-07: Since #755 still claims connection issues, code is being
+        # refactored a bit but the concept should be the same: try overcome
+        # stalling in the connection phase by retrying with increasing timeouts.
+        # A timeout while receiving data instead could not be recovered since the device
+        # would likely drop a back-to-back attempt when receiving the same request header
+        # (Even thought this could work on legacy firmwares I guess new device
+        # firmware now implements some anti-hijacking anti-reply attacks)
+
+        _timeout = 1
+        assert _timeout < timeout
         while True:
             try:
                 response = await self._session.post(
                     url=self._url,
                     data=data,
                     headers=headers,
-                    timeout=aiohttp.ClientTimeout(
-                        total=timeout, sock_connect=connect_timeout
-                    ),
+                    timeout=aiohttp.ClientTimeout(total=timeout, connect=_timeout),
                 )
                 break
-            except aiohttp.ServerTimeoutError as e:
-                # connect (or socket read) stall: escalate like 5.8.0
-                if connect_timeout < timeout:
-                    connect_timeout = min(connect_timeout * 2, timeout)
+            except aiohttp.ClientConnectorDNSError:
+                # Intercept some aiohttp.ClientConnectorError specializations
+                raise
+            except (aiohttp.ConnectionTimeoutError, aiohttp.ClientConnectorError) as e:
+                # timeout during connection phase.
+                # We also catch ClientConnectorError since I suspect it could be recoverable
+                # (hoping to tame #755)...If not we're wasting retries but.. what else?
+                # At any rate, catching ClientConnectorError might be dumb since it's not
+                # clear (to me) what's the real context of these errors and many of them
+                # will likely be unrecoverable.
+                if _timeout < timeout:
                     self.log_exception(
                         self.DEBUG,
                         e,
-                        "_perform_request: retrying with %s sec connect timeout",
-                        connect_timeout,
+                        "_perform_request: connection did not succeed in %s [sec]. Retrying",
+                        _timeout,
                     )
-                    continue
-                raise
-            except TimeoutError as e:
-                if not retried_total_timeout:
-                    retried_total_timeout = True
-                    self.log_exception(
-                        self.DEBUG, e, "_perform_request: last chance retry"
-                    )
+                    _timeout = min(_timeout * 2, timeout)
                     continue
                 raise
 
