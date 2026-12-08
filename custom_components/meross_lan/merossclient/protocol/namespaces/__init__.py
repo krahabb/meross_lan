@@ -1033,7 +1033,7 @@ Appliance_Control_ElectricityX = ns(
     100,
     G_DI65535,
     PSH,
-    IDX_C | EXP,
+    IDX_C,
     C_SNS_F,
 )
 Appliance_Control_Fan = ns("Appliance.Control.Fan", mc.KEY_FAN, 20, GS_LIS_C, DIG)
@@ -1182,7 +1182,7 @@ Appliance_GarageDoor_MultipleConfig = ns(
     "Appliance.GarageDoor.MultipleConfig", mc.KEY_CONFIG, 140, GS_LIS_C, C_CFG
 )
 Appliance_GarageDoor_State = ns(
-    "Appliance.GarageDoor.State", mc.KEY_STATE, -1, G_DIS, S_DI, IDX_C, DIG, EXP, C_CTL
+    "Appliance.GarageDoor.State", mc.KEY_STATE, -1, G_DIS, S_DI, IDX_C, DIG, C_CTL
 )
 
 Appliance_Mcu_Firmware = ns("Appliance.Mcu.Firmware", mc.KEY_FIRMWARE, 80, G_E, C_CON)
