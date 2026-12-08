@@ -28,6 +28,7 @@ from ..merossclient.obfuscate import (
     ObfuscateMap,
 )
 from ..merossclient.protocol.message import json_dumps
+from ..merossclient.protocol.namespaces import EMPTY_DICT
 
 if TYPE_CHECKING:
     import io
@@ -97,6 +98,7 @@ class ConfigEntryManager(logging.Loggable):
         This will be used to lazily forward them to the right platform.
         This is needed because 'dynamic' entities are mostly created in sync code
         while platform setup need to be correctly serialized."""
+        _add_entities_lock: Final[asyncio.Lock]
         logger: logging._Logger
         is_connected: Final[
             bool
@@ -125,6 +127,7 @@ class ConfigEntryManager(logging.Loggable):
         "entities",
         "entities_iterable",
         "added_entities",
+        "_add_entities_lock",
         "logger",
         "is_connected",
         "_trace_file",
@@ -155,6 +158,7 @@ class ConfigEntryManager(logging.Loggable):
         self.entities = {}
         self.entities_iterable = self.entities.values()
         self.added_entities = None
+        self._add_entities_lock = asyncio.Lock()
         self.is_connected = self._INIT_is_connected
         self._trace_file = None
         self._trace_future = None
@@ -247,10 +251,10 @@ class ConfigEntryManager(logging.Loggable):
             # no CONF_TRACE key and/or no config_entry.entry_id...no tracing configured
             pass
 
+        self.added_entities = EMPTY_DICT
         await hass.config_entries.async_forward_entry_setups(
             config_entry, set(entity.PLATFORM for entity in self.entities_iterable)
         )
-        self.added_entities = {}
         # create diagnostics after platform loading since Diagnostic entities are always
         # dynamically registering themselves
         if self.config.get(CONF_CREATE_DIAGNOSTIC_ENTITIES):
@@ -303,7 +307,13 @@ class ConfigEntryManager(logging.Loggable):
     def add_entity[_T: "Entity"](self, entity: _T):  # type: ignore
         if not self.added_entities:
             self.added_entities = {entity.PLATFORM: [entity]}
-            self.schedule_callback(0, self._async_check_add_entities)
+            # Dynamically adding entities typically happens while parsing device messages.
+            # Since in a polling cycle we might have multiple of this call maybe interleaved by
+            # async code (due to multiple requests sent in the same poll cycle) we give a bit of
+            # delay to the callback invocation so that we don't repeatedly schedule it back-to-back.
+            # This delay is now hardcoded but might be useful to declare a symbol should we need
+            # to synchronize testing.
+            self.schedule_callback(0.5, self._async_check_add_entities)
         else:
             try:
                 self.added_entities[entity.PLATFORM].append(entity)
@@ -311,15 +321,18 @@ class ConfigEntryManager(logging.Loggable):
                 self.added_entities[entity.PLATFORM] = [entity]
 
     async def _async_check_add_entities(self, /):
-        assert self.added_entities
-        for platform, entities in self.added_entities.items():
-            try:
-                await self.platforms[platform].async_add_entities(entities)
-            except KeyError:
-                await self.parent.config_entries.async_forward_entry_setups(
-                    self.config_entry, (platform,)
-                )
-        self.added_entities.clear()
+        added_entities = self.added_entities
+        self.added_entities = EMPTY_DICT
+        assert added_entities
+        # Serialize for the unlikely case where this could be overlapped
+        async with self._add_entities_lock:
+            for platform, entities in added_entities.items():
+                try:
+                    await self.platforms[platform].async_add_entities(entities)
+                except KeyError:
+                    await self.parent.config_entries.async_forward_entry_setups(
+                        self.config_entry, (platform,)
+                    )
 
     def create_issue(
         self,
