@@ -118,6 +118,12 @@
             }
         },
         "switch": {
+            "appliance_control_screen_brightness-standbyview": {
+                "name": "Streamlined standby view"
+            },
+            "appliance_control_thermostat_windowopened-detect": {
+                "name": "Rilevamento finestra aperta"
+            },
             "frost_switch": {
                 "name": "Protezione antigelo"
             },

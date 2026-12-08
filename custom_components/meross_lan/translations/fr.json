@@ -81,10 +81,10 @@
         },
         "number": {
             "calibration_humidity": {
-                "name": "Calibration (humidity)"
+                "name": "Calibrage (humidité relative)"
             },
             "calibration_temperature": {
-                "name": "Calibration (temperature)"
+                "name": "Calibrage (température)"
             },
             "temperature_comfort": {
                 "name": "Preset comfort"
@@ -118,6 +118,12 @@
             }
         },
         "switch": {
+            "appliance_control_screen_brightness-standbyview": {
+                "name": "Streamlined standby view"
+            },
+            "appliance_control_thermostat_windowopened-detect": {
+                "name": "Détection de fenêtre ouverte"
+            },
             "frost_switch": {
                 "name": "Protection contre le gel"
             },

@@ -366,7 +366,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             ".devices.ms600.PresenceConfigParser"
         ),
         mn.Appliance_Control_Screen_Brightness: NamespaceHandler.Factory(
-            ".devices.thermostat.ScreenBrightnessNamespaceHandler"
+            ".devices.thermostat.ScreenBrightness"
         ),
         mn.Appliance_Control_Spray: NamespaceHandler.Factory(".devices.spray.Spray"),
         mn.Appliance_Control_TempUnit: NamespaceHandler.Factory(
