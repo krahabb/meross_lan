@@ -180,3 +180,20 @@ async def test_mts215b_screen_brightness_precreated(request, hass: "HomeAssistan
             assert entity, entity_key
             assert entity.native_value is None
         assert _get_entity(device, KEY_STANDBYVIEW) is None
+
+
+async def test_mts215b_window_opened_precreated(request, hass: "HomeAssistant"):
+    """The window opened binary sensor is pre-created at device setup (i.e. even
+    without any 'windowOpened' payload received) while 'detect' is only built
+    when the key is found in the payload."""
+    emulator = helpers.build_emulator(mc.TYPE_MTS215B)
+    # the emulated device carries no 'windowOpened' (neither in digest nor as ns)
+    emulator.namespaces.pop(mn_t.Appliance_Control_Thermostat_WindowOpened)
+    emulator.descriptor.digest[mc.KEY_THERMOSTAT].pop(mc.KEY_WINDOWOPENED)
+    async with helpers.DeviceContext(
+        request, hass, emulator, auto_poll=True
+    ) as device_context:
+        device = device_context.device
+        entity = _get_entity(device, mc.KEY_WINDOWOPENED)
+        assert entity and entity.entity_id
+        assert _get_entity(device, KEY_WINDOWOPENED_DETECT) is None
