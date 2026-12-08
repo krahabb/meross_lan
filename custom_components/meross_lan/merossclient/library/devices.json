@@ -1,190 +1,158 @@
 [
     {
-        "types": [
-            "hp110"
-        ],
+        "type": "em",
+        "name": "Energy Monitor",
+        "is_refoss": true
+    },
+    {
+        "type": "gs559",
+        "parent": "ma151"
+    },
+    {
+        "type": "hp110",
         "name": "Cherub Baby Machine"
     },
     {
-        "types": [
-            "map",
-            "msxh0"
-        ],
+        "type": "ma151",
+        "name": "Smoke Alarm"
+    },
+    {
+        "type": "map",
         "name": "Air Purifier"
     },
     {
-        "types": [
-            "mfc"
-        ],
+        "type": "mfc",
         "name": "Fan"
     },
     {
-        "types": [
-            "mod"
-        ],
+        "type": "mod",
         "name": "Humidifier"
     },
     {
-        "types": [
-            "mrs"
-        ],
-        "name": "Roller Shutter"
-    },
-    {
-        "types": [
-            "msg",
-            "rsg"
-        ],
-        "name": "Garage Door"
-    },
-    {
-        "types": [
-            "msh"
-        ],
-        "name": "Smart Hub"
-    },
-    {
-        "types": [
-            "msl100"
-        ],
-        "name": "Smart Bulb"
-    },
-    {
-        "types": [
-            "msl120"
-        ],
-        "name": "RGB Bulb"
-    },
-    {
-        "types": [
-            "msl320cp"
-        ],
-        "name": "RGB Pro Led Strip"
-    },
-    {
-        "types": [
-            "msl320"
-        ],
-        "name": "RGB Led Strip"
-    },
-    {
-        "types": [
-            "msl"
-        ],
-        "name": "Smart Light"
-    },
-    {
-        "types": [
-            "mss2",
-            "mss3",
-            "p11"
-        ],
-        "name": "Smart Plug"
-    },
-    {
-        "types": [
-            "mss425",
-            "msp844"
-        ],
-        "name": "Power strip"
-    },
-    {
-        "types": [
-            "mss5"
-        ],
-        "name": "Dimmer Switch"
-    },
-    {
-        "types": [
-            "mss",
-            "r10",
-            "r11",
-            "r21"
-        ],
-        "name": "Smart Switch"
-    },
-    {
-        "types": [
-            "mop320"
-        ],
+        "type": "mop",
         "name": "Outdoor Plug"
     },
     {
-        "types": [
-            "mts1"
-        ],
+        "type": "mrs",
+        "name": "Roller Shutter"
+    },
+    {
+        "type": "ms1",
+        "name": "Temp/Humidity Sensor"
+    },
+    {
+        "type": "ms2",
+        "name": "Door/Window Sensor"
+    },
+    {
+        "type": "ms4",
+        "name": "Water Leak Sensor"
+    },
+    {
+        "type": "ms6",
+        "name": "Presence Sensor"
+    },
+    {
+        "type": "msg",
+        "name": "Garage Door"
+    },
+    {
+        "type": "msh",
+        "name": "Smart Hub"
+    },
+    {
+        "type": "msl",
+        "name": "Smart Light"
+    },
+    {
+        "type": "msl100",
+        "name": "Smart Bulb"
+    },
+    {
+        "type": "msl120",
+        "name": "RGB Bulb"
+    },
+    {
+        "type": "msl320",
+        "name": "RGB Led Strip"
+    },
+    {
+        "type": "msl320cp",
+        "name": "RGB Pro Led Strip"
+    },
+    {
+        "type": "msp",
+        "name": "Power strip"
+    },
+    {
+        "type": "mss",
+        "name": "Smart Switch"
+    },
+    {
+        "type": "mss1",
+        "name": "Smart Plug"
+    },
+    {
+        "type": "mss2",
+        "parent": "mss1"
+    },
+    {
+        "type": "mss3",
+        "parent": "mss1"
+    },
+    {
+        "type": "mss4",
+        "name": "Power strip"
+    },
+    {
+        "type": "mss5",
+        "name": "Dimmer Switch"
+    },
+    {
+        "type": "mst",
+        "name": "Sprinkler Timer"
+    },
+    {
+        "type": "msxh0",
+        "parent": "map"
+    },
+    {
+        "type": "mts",
+        "name": "Smart Thermostat",
+        "temperature_scale": 100
+    },
+    {
+        "type": "mts1",
         "name": "Thermostat Valve",
         "temperature_scale": 10
     },
     {
-        "types": [
-            "mts2"
-        ],
-        "name": "Thermostat",
+        "type": "mts2",
         "temperature_scale": 10
     },
     {
-        "types": [
-            "mts3"
-        ],
-        "name": "Thermostat",
-        "temperature_scale": 100
-    },
-    {
-        "types": [
-            "mts9"
-        ],
+        "type": "mts9",
         "name": "Socket Thermostat",
         "temperature_scale": 100
     },
     {
-        "types": [
-            "mts"
-        ],
-        "name": "Thermostat",
-        "temperature_scale": 100
+        "type": "p11",
+        "parent": "mss1",
+        "is_refoss": true
     },
     {
-        "types": [
-            "gs559",
-            "ma151"
-        ],
-        "name": "Smoke Alarm"
+        "type": "r1",
+        "parent": "mss",
+        "is_refoss": true
     },
     {
-        "types": [
-            "ms1"
-        ],
-        "name": "Temp/Humidity Sensor"
+        "type": "r2",
+        "parent": "mss",
+        "is_refoss": true
     },
     {
-        "types": [
-            "ms200"
-        ],
-        "name": "Door/Window Sensor"
-    },
-    {
-        "types": [
-            "ms400"
-        ],
-        "name": "Water Leak Sensor"
-    },
-    {
-        "types": [
-            "ms600"
-        ],
-        "name": "Presence Sensor"
-    },
-    {
-        "types": [
-            "mst"
-        ],
-        "name": "Sprinkler Timer"
-    },
-    {
-        "types": [
-            "em"
-        ],
-        "name": "Energy Monitor"
+        "type": "rsg",
+        "parent": "msg",
+        "is_refoss": true
     }
 ]

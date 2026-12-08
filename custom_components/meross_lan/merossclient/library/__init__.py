@@ -3,13 +3,19 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from typing import Any, Final, TypedDict
+    from typing import Any, Final, NotRequired, TypedDict
 
     class DeviceParametersDictType(TypedDict):
-        types: list[str]
-        """list of Meross device type prefixes to apply this parameter set to."""
+        type: str
+        """List of Meross device type prefixes to apply this parameter set to."""
+        parent: NotRequired[str]
+        """Reference to a parent DeviceParameters to fallback looking for missing keys.
+        This could establish an hierarchy where different types share common data in order to
+        not duplicate those definitions."""
         name: str
         """Friendly name of the appliance type, e.g. "Smart Plug" or "Smart Bulb"."""
+
+        is_refoss: NotRequired[bool]
 
     DEVICES_LIBRARY: Final
 
@@ -22,9 +28,18 @@ class DeviceParameters(_json_dict):
         _json_dict.__init__(self, data)
 
     def __missing__(self, key: str) -> "Any":
+        if "parent" in self:
+            return DEVICES_LIBRARY[self["parent"]][key]
         raise KeyError(
             f"Device parameter '{key}' not found in device parameters dictionary."
         )
+
+    def get(self, key, default=None):
+        # Override dict.get since it skips calling __missing__
+        try:
+            return self[key]
+        except KeyError:
+            return default
 
 
 class DevicesDict(dict[str, DeviceParameters]):
@@ -40,34 +55,56 @@ class DevicesDict(dict[str, DeviceParameters]):
         dict.__init__(
             self,
             (
-                (device_type, DeviceParameters(content))  # type: ignore
+                (content["type"], DeviceParameters(content))  # type: ignore
                 for content in devices
-                for device_type in content["types"]
             ),
         )
+        # Setup 'intrinsic' parent-child based on type prefix i.e.
+        # 'mtsXXX' is a child type of 'mts'
+        # 'mts1XX' is a child type of 'mts1' (which is a child of 'mts')
+        # and so on.
+        # This is computed on prefixes appearing as 'type' key in the json schema
+        for type, parameters in self.items():
+            if "parent" in parameters:
+                # Exclude explicit parenthood declarations
+                continue
+            if parent := self._lookup_prefix(type):
+                parameters["parent"] = parent
 
-    def __missing__(self, device_type: str) -> DeviceParameters:
+    def __missing__(self, type: str) -> DeviceParameters:
         """
         When a device type is missing from the configuration we'll lookup the closest prefix matching
-        and create a new entry with the same paramater set reference.
+        and create a new entry with the same parameters reference.
         """
-        for type, data in self.items():
-            if device_type.startswith(type):
-                break
-        else:
-            data = DeviceParameters(
+        if parent := self._lookup_prefix(type):
+            _parameters = DeviceParameters(
                 {
-                    "types": [device_type],
-                    "name": device_type,
+                    "type": type,
+                    "parent": parent,
                 }
             )
-        self[device_type] = data
-        return data
+        else:
+            _parameters = DeviceParameters(
+                {
+                    "type": type,
+                    "name": type,
+                }
+            )
+        self[type] = _parameters
+        return _parameters
 
-    def lookup(self, device_type: str) -> DeviceParameters | None:
-        for _type, _parameters in self.items():
-            if device_type.startswith(_type):
-                return _parameters
+    def _lookup_prefix(self, type: str) -> str | None:
+        """Search among current device parameters the best-matching type (startswith)
+        excluding the type itself."""
+        bestmatch = ""
+        for prefix in (
+            _prefix
+            for _prefix in self.keys()
+            if type.startswith(_prefix) and (type != _prefix)
+        ):
+            if len(prefix) > len(bestmatch):
+                bestmatch = prefix
+        return bestmatch
 
 
 DEVICES_LIBRARY = DevicesDict()

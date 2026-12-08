@@ -5,18 +5,20 @@
     "items": {
         "type": "object",
         "required": [
-            "types",
-            "name"
+            "type"
         ],
         "properties": {
-            "types": {
-                "type": "array",
-                "items": {
-                    "type": "string"
-                }
+            "type": {
+                "type": "string"
+            },
+            "parent": {
+                "type": "string"
             },
             "name": {
                 "type": "string"
+            },
+            "is_refoss": {
+                "type": "boolean"
             }
         },
         "allOf": [
@@ -24,10 +26,8 @@
                 "comment": "Apply constraint for Thermostat parameters (mts)",
                 "if": {
                     "properties": {
-                        "types": {
-                            "contains": {
-                                "pattern": "^mts"
-                            }
+                        "type": {
+                            "pattern": "^mts"
                         }
                     }
                 },

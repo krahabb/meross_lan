@@ -154,7 +154,7 @@ class ConsumptionHMixin(Emulator if TYPE_CHECKING else object):
                 for channel in descriptor.channels
             ],
         )
-        if self.descriptor.type.startswith(mc.RefossModel.em06.name):
+        if self.descriptor.type.startswith(mc.TYPE_EM06):
             self.__channel_payload = False
             self._GET_Appliance_Control_ConsumptionH = (
                 self._GET_Appliance_Control_ConsumptionH_em06

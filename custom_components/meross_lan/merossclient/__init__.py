@@ -588,7 +588,7 @@ class Descriptor:
                 re.match(r"^[a-z]*", _self.type).group(0)  # type: ignore # This will always match
             ),
         ),
-        "is_refoss": (False, lambda _self: mc.RefossModel.match(_self.type)),
+        "is_refoss": (False, lambda _self: _self.parameters.get("is_refoss")),
     }
 
     __slots__ = (*_DYNAMIC_ATTRS.keys(),)
@@ -786,7 +786,7 @@ class DeviceDescriptor(Descriptor):
     SINGLE_CHANNEL = (0,)
     TYPE_CHANNELS_MAP = {
         # some lookup when digest euristic parsing doesn't work
-        mc.RefossModel.em06.name: (1, 2, 3, 4, 5, 6),
+        mc.TYPE_EM06: (1, 2, 3, 4, 5, 6),
         mc.TYPE_HP110A: SINGLE_CHANNEL,  # Mp3 player/light device (Smart Cherub)
         mc.TYPE_MFC100: (
             2,
