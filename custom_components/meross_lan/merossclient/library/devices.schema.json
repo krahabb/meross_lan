@@ -17,6 +17,12 @@
             "name": {
                 "type": "string"
             },
+            "channels": {
+                "type": "array",
+                "items": {
+                    "type": "integer"
+                }
+            },
             "is_refoss": {
                 "type": "boolean"
             }

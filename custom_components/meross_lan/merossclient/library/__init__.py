@@ -14,7 +14,8 @@ if TYPE_CHECKING:
         not duplicate those definitions."""
         name: str
         """Friendly name of the appliance type, e.g. "Smart Plug" or "Smart Bulb"."""
-
+        channels: NotRequired[list[int]]
+        """Channel indexes for the device. If not available it means we should infer the channels layout from 'digest'."""
         is_refoss: NotRequired[bool]
 
     DEVICES_LIBRARY: Final

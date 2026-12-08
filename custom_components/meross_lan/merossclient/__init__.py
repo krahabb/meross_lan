@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from typing import (
         Any,
         Callable,
+        Collection,
         ClassVar,
         Final,
         Iterable,
@@ -755,7 +756,7 @@ class DeviceDescriptor(Descriptor):
         _DYNAMIC_ATTRS: ClassVar[Mapping[str, tuple[bool, Callable[[Self], Any]]]]
 
         payload: mt.JsonDict
-        channels: Final[Sequence[int]]
+        channels: Final[Collection[int]]
         # cached accessors to native keys in Appliance.System.All payload
         all: mt.system.All
         ability: mt.JsonMapping
@@ -782,19 +783,6 @@ class DeviceDescriptor(Descriptor):
         secondServer: Final[HostAddress]  # type: ignore
         # devices with additional mcu firmware
         mcu: mt.mcu.Firmware | mt.JsonDict | None
-
-    SINGLE_CHANNEL = (0,)
-    TYPE_CHANNELS_MAP = {
-        # some lookup when digest euristic parsing doesn't work
-        mc.TYPE_EM06: (1, 2, 3, 4, 5, 6),
-        mc.TYPE_HP110A: SINGLE_CHANNEL,  # Mp3 player/light device (Smart Cherub)
-        mc.TYPE_MFC100: (
-            2,
-        ),  # This device is tricky since it exposes features on different channels
-        "mrs100": SINGLE_CHANNEL,
-        mc.TYPE_MS600: SINGLE_CHANNEL,
-        "mts300": SINGLE_CHANNEL,
-    }
 
     _DYNAMIC_ATTRS = {
         mc.KEY_ALL: (True, lambda _self: _self.payload.get(mc.KEY_ALL, mn.EMPTY_DICT)),
@@ -881,22 +869,17 @@ class DeviceDescriptor(Descriptor):
 
     def __init__(self, payload: "mt.JsonDict"):
         self.payload = payload
-        # infer supported channels from device type
-        device_type = self.type
-        for _type, _channels in DeviceDescriptor.TYPE_CHANNELS_MAP.items():
-            if device_type.startswith(_type):
-                self.channels = _channels
-                break
-        else:
+        try:
+            self.channels = self.parameters["channels"]
+        except KeyError:
             # infer from digest payload
-            _channels = set()
+            self.channels = _channels = set[int]()
 
             def _search_channels(d: "mt.JsonMapping"):
-                try:
-                    channel = d[mc.KEY_CHANNEL]
-                    if isinstance(channel, int):
-                        _channels.add(channel)
-                except Exception:
+                channel = d.get(mc.KEY_CHANNEL)
+                if type(channel) is int:
+                    _channels.add(channel)
+                else:
                     for _value in d.values():
                         _value_type = type(_value)
                         if _value_type is dict:
@@ -907,7 +890,6 @@ class DeviceDescriptor(Descriptor):
                                     _search_channels(item)
 
             _search_channels(self.digest)
-            self.channels = tuple(_channels)
 
         # mcu firmware info need to be filled at runtime when/if needed by querying
         # firmware namespaces. When 'None' it means we have no mcu upgrade needs while

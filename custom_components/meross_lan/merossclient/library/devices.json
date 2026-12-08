@@ -5,12 +5,26 @@
         "is_refoss": true
     },
     {
+        "type": "em06",
+        "channels": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+        ]
+    },
+    {
         "type": "gs559",
         "parent": "ma151"
     },
     {
         "type": "hp110",
-        "name": "Cherub Baby Machine"
+        "name": "Cherub Baby Machine",
+        "channels": [
+            0
+        ]
     },
     {
         "type": "ma151",
@@ -22,7 +36,10 @@
     },
     {
         "type": "mfc",
-        "name": "Fan"
+        "name": "Fan",
+        "channels": [
+            2
+        ]
     },
     {
         "type": "mod",
@@ -35,6 +52,12 @@
     {
         "type": "mrs",
         "name": "Roller Shutter"
+    },
+    {
+        "type": "mrs100",
+        "channels": [
+            0
+        ]
     },
     {
         "type": "ms1",
@@ -50,7 +73,10 @@
     },
     {
         "type": "ms6",
-        "name": "Presence Sensor"
+        "name": "Presence Sensor",
+        "channels": [
+            0
+        ]
     },
     {
         "type": "msg",
@@ -129,6 +155,13 @@
     {
         "type": "mts2",
         "temperature_scale": 10
+    },
+    {
+        "type": "mts3",
+        "channels": [
+            0
+        ],
+        "temperature_scale": 100
     },
     {
         "type": "mts9",
