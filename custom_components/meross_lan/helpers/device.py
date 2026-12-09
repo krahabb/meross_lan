@@ -28,7 +28,6 @@ from ..update import UpdateEntity
 from .manager import ConfigEntryManager
 
 if TYPE_CHECKING:
-    from asyncio import Task
     from typing import (
         Any,
         Callable,
@@ -116,21 +115,29 @@ class BaseDevice(device.PhysicalDevice):
     entities_iterable = NotImplemented
     update_firmware = NotImplemented
 
-    def update_device_registry(self, **kwargs):
-        self.device_entry = (
-            self.device_registry.async_update_device(self.device_entry.id, **kwargs)
-            or self.device_entry
-        )
+    if TYPE_CHECKING:
 
-    def update_device_registry_name(self, name: str):
-        if name != self.device_entry.name:
+        class _UpdateDeviceRegistryArgs(TypedDict):
+            name: NotRequired[str | None]
+            hw_version: NotRequired[str | None]
+            sw_version: NotRequired[str | None]
+            new_connections: NotRequired[set[tuple[str, str]]]
+
+    def update_device_registry(self, **kwargs: "Unpack[_UpdateDeviceRegistryArgs]"):
+        device_entry = self.device_entry
+        # Avoid the overhead of async_update_device for simple attributes not changing
+        for key in (
+            _key
+            for _key in kwargs.keys() & ("name", "hw_version", "sw_version")
+            if getattr(device_entry, _key) == kwargs[_key]
+        ):
+            kwargs.pop(key)
+        if kwargs:
             self.device_entry = (
-                self.device_registry.async_update_device(
-                    self.device_entry.id, name=name
-                )
-                or self.device_entry
+                self.device_registry.async_update_device(device_entry.id, **kwargs)
+                or device_entry
             )
-            return name
+        return kwargs
 
 
 class Device(ConfigEntryManager, BaseDevice, device.Device):
@@ -589,7 +596,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             connections={(dr.CONNECTION_NETWORK_MAC, descriptor.macAddress)},
             manufacturer=mc.MANUFACTURER,
             name=descriptor.productname,
-            model=descriptor.productmodel,
+            model=descriptor.fqtype,
             hw_version=descriptor.hw_version,
             sw_version=descriptor.fw_version,
             identifiers={(mlc.DOMAIN, device_id)},
@@ -1613,10 +1620,16 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         self, device_info: "DeviceInfoType", profile: "MQTTProfile", /
     ):
         """Called when linked to a (cloud) profile and device info is available or whenever updated."""
+        descriptor = self.descriptor
+        descriptor.update_type(
+            device_info.get(mc.KEY_DEVICETYPE, descriptor.type),
+            device_info.get(mc.KEY_SUBTYPE, descriptor.subType),
+        )
+
         try:
-            newname = self.update_device_registry_name(
-                device_info.get(mc.KEY_DEVNAME) or self.descriptor.productname,
-            )
+            newname = self.update_device_registry(
+                name=device_info.get(mc.KEY_DEVNAME) or self.descriptor.productname,
+            ).get("name")
             if hasattr(self, "device_entries_info"):
                 device_info_channels = device_info.get("channels")
                 if device_info_channels or newname:

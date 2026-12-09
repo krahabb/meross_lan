@@ -262,7 +262,7 @@ class MerossProfile(MQTTProfile):
         """returns LatestVersionType info if device has an update available"""
         try:
             latest_version_history = self._data[self.KEY_LATEST_VERSION_HISTORY][
-                f"{descriptor.type}:{descriptor.subType}"
+                descriptor.fqtype
             ]
         except KeyError:
             return None

@@ -889,7 +889,7 @@ class DeviceContext(ConfigEntryMocker):
             request,
             hass,
             emulator.uuid,
-            f"{emulator.descriptor.productname}-{emulator.descriptor.productmodel}",
+            f"{emulator.descriptor.productname}-{emulator.descriptor.fqtype}",
             **kwargs,
         )
         try:

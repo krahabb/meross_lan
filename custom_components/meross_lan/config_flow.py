@@ -1420,7 +1420,7 @@ class OptionsFlow(BaseFlow, ce.OptionsFlow):
                                         config_entry_id=self.config_entry.entry_id,
                                         suggested_area=device_entry.area_id,
                                         name=descriptor_new.productname,
-                                        model=descriptor_new.productmodel,
+                                        model=descriptor_new.fqtype,
                                         hw_version=descriptor_new.hw_version,
                                         sw_version=descriptor_new.fw_version,
                                         manufacturer=mc.MANUFACTURER,
@@ -1435,7 +1435,7 @@ class OptionsFlow(BaseFlow, ce.OptionsFlow):
                                     api.log(
                                         api.WARNING,
                                         "Device registry entry for %s (uuid:%s) was updated in order to fix it",
-                                        descriptor_new.productmodel,
+                                        descriptor_new.productname,
                                         uuid=uuid,
                                     )
 
@@ -1444,7 +1444,7 @@ class OptionsFlow(BaseFlow, ce.OptionsFlow):
                                     api.WARNING,
                                     error,
                                     "repairing device registry for %s (uuid:%s)",
-                                    descriptor_new.productmodel,
+                                    descriptor_new.productname,
                                     uuid=uuid,
                                 )
                             return self.finish_flow(config, True)

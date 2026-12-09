@@ -185,9 +185,11 @@ class Hub(mld.Device):
         super().update_device_info(device_info, profile)
         try:
             subdevices_info = device_info.get("__subDeviceInfo", [])
-            if isinstance(subdevices_info, dict):
-                subdevices_info = subdevices_info.values()
-            for subdevice_info in subdevices_info:
+            for subdevice_info in (
+                subdevices_info.values()
+                if isinstance(subdevices_info, dict)
+                else subdevices_info
+            ):
                 # Play it safe. We might miss the subdevice if the hub cannot properly initialize it
                 # while the cloud info reports data for that
                 subdevice = self.subdevices.get(subdevice_info.get(mc.KEY_SUBDEVICEID))
@@ -460,11 +462,13 @@ class SubDevice(mld.BaseDevice, device.SubDevice, device.NamespaceParser):
         self, subdevice_info: "SubDeviceInfoType", profile: "MQTTProfile", /
     ):
         descriptor = self.descriptor
-        descriptor.type = subdevice_info.get("subDeviceType", descriptor.type)
-        descriptor.subType = subdevice_info.get("subDeviceSubType", descriptor.subType)
+        descriptor.update_type(
+            subdevice_info.get("subDeviceType", descriptor.type),
+            subdevice_info.get("subDeviceSubType", descriptor.subType),
+        )
 
-        self.update_device_registry_name(
-            subdevice_info.get(mc.KEY_SUBDEVICENAME) or descriptor.productname,
+        self.update_device_registry(
+            name=subdevice_info.get(mc.KEY_SUBDEVICENAME) or descriptor.productname,
         )
         if not self.update_firmware:
             self.update_firmware = UpdateEntity(self, self.parent)

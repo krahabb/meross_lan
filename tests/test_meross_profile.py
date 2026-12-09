@@ -35,6 +35,7 @@ def test_get_latest_version_prefers_hardware_train():
     descriptor = SimpleNamespace(
         type="mss110",
         subType="us",
+        fqtype="mss110:us",
         fw_version="4.2.14",
         hw_version="4.0.0",
     )
