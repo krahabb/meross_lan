@@ -937,6 +937,10 @@ class DeviceContext(ConfigEntryMocker):
         for nh in device.ns_handlers.values():
             if not nh.last_poll_epoch:
                 assert not nh.polling_strategy, f"{nh} was not polled"
+        if device.added_entities:
+            # let dynamically created entities (during the cold start polling)
+            # be registered in HA
+            await self.time_mock.async_tick(device.ADD_ENTITIES_DELAY)
         return device
 
     async def async_setup(self):
