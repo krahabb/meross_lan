@@ -29,7 +29,6 @@ except:
 
 from . import const as mlc
 from .helpers import (
-    ConfigEntryType,
     get_default_no_verify_ssl_context,
     reverse_lookup,
 )
@@ -1055,8 +1054,8 @@ class ConfigFlow(BaseFlow, ce.ConfigFlow, domain=mlc.DOMAIN):
         macaddress_fmt = fmt_macaddress(macaddress)
         # check if the device is already registered
         for entry in self.config_entries.async_entries(mlc.DOMAIN):
-            match ConfigEntryType.get_type_and_id(entry.unique_id):
-                case (ConfigEntryType.DEVICE, uuid):
+            match mlc.ConfigEntryType.get_type_and_id(entry.unique_id):
+                case (mlc.ConfigEntryType.DEVICE, uuid):
                     if entry.source == ce.SOURCE_IGNORE:
                         return self.async_abort(reason=FlowErrorKey.ALREADY_CONFIGURED)
                     config = entry.data
@@ -1273,8 +1272,8 @@ class OptionsFlow(BaseFlow, ce.OptionsFlow):
         self.repair_issue_id = repair_issue_id
 
     async def async_step_init(self, user_input=None):
-        match ConfigEntryType.get_type_and_id(self.config_entry.unique_id):
-            case (ConfigEntryType.DEVICE, device_id):
+        match mlc.ConfigEntryType.get_type_and_id(self.config_entry.unique_id):
+            case (mlc.ConfigEntryType.DEVICE, device_id):
                 self.device_id = device_id
                 device_config: mlc.DeviceConfigType
                 self.device_config = device_config = self.config  # type: ignore
@@ -1296,7 +1295,7 @@ class OptionsFlow(BaseFlow, ce.OptionsFlow):
                 }
                 return await self.async_step_menu("device")
 
-            case (ConfigEntryType.PROFILE, _):
+            case (mlc.ConfigEntryType.PROFILE, _):
                 self._profile_entry = self.config_entry
                 self.profile_config = self.config  # type: ignore
                 self.profile_placeholders = {
@@ -1311,7 +1310,7 @@ class OptionsFlow(BaseFlow, ce.OptionsFlow):
                 }
                 return await self.async_step_menu("profile")
 
-            case (ConfigEntryType.HUB, _):
+            case (mlc.ConfigEntryType.HUB, _):
                 return await self.async_step_menu("hub")
 
     async def async_step_menu(self, user_input: str):

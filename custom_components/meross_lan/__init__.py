@@ -4,8 +4,8 @@ from typing import TYPE_CHECKING
 
 from homeassistant.exceptions import ConfigEntryError
 
+from .const import ConfigEntryType
 from .helpers import (
-    ConfigEntryType,
     device as mld,
     meross_profile as mlp,
 )

@@ -2,7 +2,6 @@
 Helpers!
 """
 
-from enum import StrEnum
 import typing
 
 try:
@@ -21,8 +20,6 @@ except:
         """Return the default SSL context that does not verify the server certificate."""
         return None
 
-
-from .. import const as mlc
 
 if typing.TYPE_CHECKING:
     import ssl
@@ -50,22 +47,3 @@ def reverse_lookup(_dict: dict, value):
         if _value == value:
             return _key
     return None
-
-
-class ConfigEntryType(StrEnum):
-    UNKNOWN = "unknown"
-    DEVICE = "device"
-    PROFILE = "profile"
-    HUB = "hub"
-
-    @staticmethod
-    def get_type_and_id(unique_id: str | None):
-        match (unique_id or ".").split("."):
-            case (mlc.DOMAIN,):
-                return (ConfigEntryType.HUB, None)
-            case (device_id,):
-                return (ConfigEntryType.DEVICE, device_id)
-            case ("profile", profile_id):
-                return (ConfigEntryType.PROFILE, profile_id)
-            case _:
-                return (ConfigEntryType.UNKNOWN, None)

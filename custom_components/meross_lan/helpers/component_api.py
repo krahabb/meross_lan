@@ -13,7 +13,6 @@ from homeassistant.helpers import (
 )
 
 # import core modules instead of symbols to ease patching in a single place
-from . import ConfigEntryType
 from .. import const as mlc
 from ..merossclient import HostAddress
 from ..merossclient.client import Transport, bluetooth as m_bt
@@ -487,10 +486,10 @@ class ComponentApi(MQTTProfile):
         self.config_entries = hass.config_entries
         self.flow_manager = hass.config_entries.flow
         for config_entry in self.config_entries.async_entries(mlc.DOMAIN):
-            match ConfigEntryType.get_type_and_id(config_entry.unique_id):
-                case (ConfigEntryType.DEVICE, device_id):
+            match mlc.ConfigEntryType.get_type_and_id(config_entry.unique_id):
+                case (mlc.ConfigEntryType.DEVICE, device_id):
                     self.devices[device_id] = None
-                case (ConfigEntryType.PROFILE, profile_id):
+                case (mlc.ConfigEntryType.PROFILE, profile_id):
                     self.profiles[profile_id] = None
         self._bt_devices = {}
         self.api = self  # type: ignore
