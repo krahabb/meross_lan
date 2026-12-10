@@ -68,7 +68,7 @@ async def test_device_config_flow(hass: "HomeAssistant", aioclient_mock, hamqtt_
 
         data: mlc.DeviceConfigType = result["data"]  # type: ignore
         descriptor = emulator.descriptor
-        assert data[mlc.CONF_DEVICE_ID] == descriptor.uuid
+        assert data[mlc.CONF_DEVICE_ID] == descriptor.id
         assert data.get(mlc.CONF_HOST) == host
         assert data[mlc.CONF_KEY] == emulator.key
         # since the emulator updates it's own state (namely the timestamp)
@@ -389,7 +389,7 @@ async def test_dhcp_renewal_config_flow(request, hass: "HomeAssistant", aioclien
 
         # better be sure our context is consistent with expectations!
         assert device.host == device_context.emulator.descriptor.macAddress_fmt
-        assert device.id == device.descriptor.uuid
+        assert device.id == device.descriptor.id
         device_macaddress = device.descriptor.macAddress
         # since we check the DHCP renewal comes form a legit device we need to setup
         # a mock responding at the solicited ip with the same device info (descriptor)
@@ -403,7 +403,7 @@ async def test_dhcp_renewal_config_flow(request, hass: "HomeAssistant", aioclien
             emulator_dhcp.descriptor.macAddress == device_macaddress
         ), "wrong emulator clone"
         assert (
-            emulator_dhcp.descriptor.uuid == device.descriptor.uuid
+            emulator_dhcp.descriptor.id == device.descriptor.id
         ), "wrong emulator clone"
         # now we mock the device emulator at new address
         DHCP_GOOD_HOST = "88.88.88.88"
@@ -433,7 +433,7 @@ async def test_dhcp_renewal_config_flow(request, hass: "HomeAssistant", aioclien
             emulator_dhcp.descriptor.macAddress != device_macaddress
         ), "wrong emulator clone"
         assert (
-            emulator_dhcp.descriptor.uuid != device.descriptor.uuid
+            emulator_dhcp.descriptor.id != device.descriptor.id
         ), "wrong emulator clone"
         # now we mock the device emulator at new address
         DHCP_BOGUS_HOST = "99.99.99.99"

@@ -419,7 +419,7 @@ class MQTTConnection(AbstractMQTTConnection):
         return (
             mlc.DeviceConfigType(
                 {
-                    mlc.CONF_DEVICE_ID: descriptor.uuid,
+                    mlc.CONF_DEVICE_ID: descriptor.id,
                     mlc.CONF_PAYLOAD: descriptor.payload,
                     mlc.CONF_KEY: key,
                     mlc.CONF_HOST: None,

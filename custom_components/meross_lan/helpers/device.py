@@ -579,7 +579,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                 "Please delete the entry and reconfigure it"
             )
         descriptor = DeviceDescriptor(config_entry.data[mlc.CONF_PAYLOAD])
-        if device_id != descriptor.uuid:
+        if device_id != descriptor.id:
             # this could happen (#341 raised the suspect) if a working device
             # 'suddenly' starts talking with another one and doesn't recognize
             # the mismatch (the issue appears as the device usually keeps updating

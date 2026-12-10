@@ -567,7 +567,7 @@ class AbstractClient(logging.Loggable):
             password = compute_wifix_password(
                 kwargs["password"],
                 descriptor.type,
-                descriptor.uuid,
+                descriptor.id,
                 descriptor.macAddress,
             )
         else:

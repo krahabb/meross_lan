@@ -317,7 +317,7 @@ class ComponentApi(MQTTProfile):
             while True:
                 try:
                     self.descriptor = await self.async_identify()  # type: ignore
-                    self.uuid = uuid = self.descriptor.uuid  # type: ignore
+                    self.uuid = uuid = self.descriptor.id  # type: ignore
                     for _bt_device in api._bt_devices.values():
                         if (_bt_device is not self) and (_bt_device.uuid == uuid):
                             # an existing device has a new bt address

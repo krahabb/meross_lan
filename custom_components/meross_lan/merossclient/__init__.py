@@ -567,6 +567,7 @@ class Descriptor:
 
     if TYPE_CHECKING:
         _DYNAMIC_ATTRS: ClassVar[Mapping[str, _Attr]]
+        id: Final[str]  # type: ignore
         type: str
         subType: str
         fqtype: str
@@ -582,6 +583,7 @@ class Descriptor:
     # with the trick they got reset (conditionally) every time we update the descriptor
     # with a fresh payload so they would be recalculated.
     _DYNAMIC_ATTRS = {
+        mc.KEY_ID: _Attr(lambda _self: mc.TYPE_UNKNOWN),
         mc.KEY_TYPE: _Attr(lambda _self: mc.TYPE_UNKNOWN),
         mc.KEY_SUBTYPE: _Attr(lambda _self: mc.TYPE_UNKNOWN),
         "fqtype": _Attr(
@@ -694,9 +696,8 @@ class SubDeviceDescriptor(Descriptor):
     _Attr = Descriptor._Attr
 
     if TYPE_CHECKING:
-        parent: "DeviceDescriptor"
+        parent: Final["DeviceDescriptor"]
         digest: mt.hub.Digest_SubDevice
-        id: Final[str]
 
         key_digest: str
         """Parses the subdevice dict from the hub digest to identify it's 'type'.
@@ -735,6 +736,7 @@ class SubDeviceDescriptor(Descriptor):
             return _self.key_digest
 
     _DYNAMIC_ATTRS = {
+        mc.KEY_ID: _Attr(lambda _self: _self.digest[mc.KEY_ID]),
         mc.KEY_TYPE: _Attr(
             lambda _self: SubDeviceDescriptor._infer_type_from_digest(_self),
         ),
@@ -746,14 +748,12 @@ class SubDeviceDescriptor(Descriptor):
     __slots__ = (
         "parent",
         "digest",
-        "id",
         *(set(_DYNAMIC_ATTRS.keys()) - set(Descriptor.__slots__)),
     )
 
     def __init__(self, parent: "DeviceDescriptor", digest: "mt.hub.Digest_SubDevice"):
         self.parent = parent
         self.digest = digest
-        self.id = digest[mc.KEY_ID]
 
     def update(self, digest: "mt.hub.Digest_SubDevice"):
         self.digest = digest
@@ -807,7 +807,6 @@ class DeviceDescriptor(Descriptor):
         online: mt.system.Online
         type: str
         subType: str
-        uuid: str
         macAddress: str
         macAddress_fmt: str
         innerIp: str | None
@@ -825,6 +824,7 @@ class DeviceDescriptor(Descriptor):
 
     _ATTR_RESET_PAYLOAD = (mc.KEY_PAYLOAD,)
     _DYNAMIC_ATTRS = {
+        mc.KEY_ID: _Attr(lambda _self: _self.hardware[mc.KEY_UUID]),
         mc.KEY_ALL: _Attr(
             lambda _self: _self.payload.get(mc.KEY_ALL, mn.EMPTY_DICT),
             _ATTR_RESET_PAYLOAD,
@@ -869,7 +869,6 @@ class DeviceDescriptor(Descriptor):
         "fw_version": _Attr(
             lambda _self: _self.firmware.get(mc.KEY_VERSION), _ATTR_RESET_PAYLOAD
         ),
-        mc.KEY_UUID: _Attr(lambda _self: _self.hardware.get(mc.KEY_UUID)),
         mc.KEY_MACADDRESS: _Attr(
             lambda _self: _self.hardware.get(mc.KEY_MACADDRESS, mc.KEY_)
         ),

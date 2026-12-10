@@ -843,7 +843,7 @@ class BaseFlow(ce.ConfigEntryBaseFlow if TYPE_CHECKING else object):
                 mlc.CONF_HOST: host,
                 mlc.CONF_PAYLOAD: descriptor.payload,
                 mlc.CONF_KEY: http_client.key,
-                mlc.CONF_DEVICE_ID: descriptor.uuid,
+                mlc.CONF_DEVICE_ID: descriptor.id,
             },
             descriptor,
         )
@@ -1079,7 +1079,7 @@ class ConfigFlow(BaseFlow, ce.ConfigFlow, domain=mlc.DOMAIN):
                             "trying to identify (ip:%s mac:%s uuid:%s)",
                             host,
                             macaddress,
-                            uuid=descriptor.uuid,
+                            uuid=descriptor.id,
                         )
                         return self.async_abort(reason=FlowErrorKey.ALREADY_CONFIGURED)
                     if new_config[mlc.CONF_DEVICE_ID] != config[mlc.CONF_DEVICE_ID]:
@@ -1088,8 +1088,8 @@ class ConfigFlow(BaseFlow, ce.ConfigFlow, domain=mlc.DOMAIN):
                             "received a DHCP update (ip:%s mac:%s) but the new uuid:%s doesn't match the configured one (uuid:%s)",
                             host,
                             macaddress,
-                            api.loggable_device_id(new_descriptor.uuid),
-                            uuid=descriptor.uuid,
+                            api.loggable_device_id(new_descriptor.id),
+                            uuid=descriptor.id,
                         )
                         return self.async_abort(reason=FlowErrorKey.ALREADY_CONFIGURED)
                     if self.config_entries.async_update_entry(
@@ -1101,7 +1101,7 @@ class ConfigFlow(BaseFlow, ce.ConfigFlow, domain=mlc.DOMAIN):
                         "DHCP updated (ip:%s mac:%s) for uuid:%s",
                         host,
                         macaddress,
-                        uuid=descriptor.uuid,
+                        uuid=descriptor.id,
                     )
                     return self.async_abort(reason=FlowErrorKey.ALREADY_CONFIGURED)
 
@@ -1182,7 +1182,7 @@ class ConfigFlow(BaseFlow, ce.ConfigFlow, domain=mlc.DOMAIN):
         device_config: mlc.DeviceConfigType,
         descriptor: DeviceDescriptor,
     ):
-        uuid = descriptor.uuid
+        uuid = descriptor.id
         mac_address_fmt = descriptor.macAddress_fmt
         # The approach here is to abort any previous flow for the
         # same uuid/macaddress and keep flowing only the last (current)

@@ -184,7 +184,7 @@ class AbstractMQTTConnection(AbstractClient):
         @override
         def on_device_add(self, device: "Device"):
             """Called when a client is being added to a device (Device.add_client)."""
-            uuid = device.descriptor.uuid
+            uuid = device.descriptor.id
             assert uuid == self.uuid
             assert uuid not in self.connection._client_devices
             super().on_device_add(device)
@@ -193,7 +193,7 @@ class AbstractMQTTConnection(AbstractClient):
         @override
         def on_device_remove(self, device: "Device"):
             """Called when a client is being removed from a device (Device.remove_client)."""
-            uuid = device.descriptor.uuid
+            uuid = device.descriptor.id
             super().on_device_remove(device)
             del self.connection._client_devices[uuid]
             self.connection.cancel_transactions(self, "Client removed")

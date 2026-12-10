@@ -753,7 +753,7 @@ def build_emulator_config_entry(
             emulator.key = config_data[mlc.CONF_KEY]
 
     data: mlc.DeviceConfigType = {
-        mlc.CONF_DEVICE_ID: emulator.descriptor.uuid,
+        mlc.CONF_DEVICE_ID: emulator.descriptor.id,
         mlc.CONF_HOST: emulator.descriptor.macAddress_fmt,
         mlc.CONF_KEY: emulator.key,
         mlc.CONF_PAYLOAD: {

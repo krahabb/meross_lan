@@ -256,7 +256,7 @@ def run(argv):
     async def _on_startup(app: web.Application):
         for emulator in emulators.values():
             descriptor = emulator.descriptor
-            print(f"Starting emulator for {descriptor.fqtype} (uuid:{descriptor.uuid})")
+            print(f"Starting emulator for {descriptor.fqtype} (uuid:{descriptor.id})")
             await emulator.async_startup(
                 enable_scheduler=True, enable_mqtt="broker" in emulator_kwargs
             )

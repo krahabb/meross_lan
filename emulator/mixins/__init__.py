@@ -384,13 +384,13 @@ class Emulator:
                     case _:
                         pass
 
-        self.topic_response = mc.TOPIC_RESPONSE.format(descriptor.uuid)
+        self.topic_response = mc.TOPIC_RESPONSE.format(descriptor.id)
         self.mqtt_client: MQTTDeviceClient = None  # type: ignore
         self.mqtt_connected = None
         self._scheduler_unsub = None
         self._tzinfo: ZoneInfo | None = None
         self._cipher = (
-            HttpClient.Cipher(descriptor.uuid, self.key, descriptor.macAddress)
+            HttpClient.Cipher(descriptor.id, self.key, descriptor.macAddress)
             if mn.Appliance_Encrypt_ECDHE in descriptor.ability
             else None
         )
@@ -436,7 +436,7 @@ class Emulator:
 
     @property
     def uuid(self):
-        return self.descriptor.uuid
+        return self.descriptor.id
 
     def update_epoch(self):
         """
