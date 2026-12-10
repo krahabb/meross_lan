@@ -14,13 +14,6 @@ from freezegun.api import freeze_time
 from homeassistant import config_entries as ce, const as hac
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant.common import (
-    MockConfigEntry,
-    async_fire_time_changed_exact,
-)
-from pytest_homeassistant.test_util.aiohttp import (
-    AiohttpClientMockResponse,
-)
 
 from custom_components.meross_lan import const as mlc
 from custom_components.meross_lan.config_flow import ConfigFlow
@@ -42,6 +35,42 @@ from custom_components.meross_lan.merossclient.protocol.message import json_load
 import emulator
 
 from . import const as tc
+
+if mlc.HA_VERSION >= (2026, 11):
+    # start using 'official' pytest_homeassistant
+    PYTEST_HOMEASSISTANT_PLUGIN = "pytest_homeassistant"
+    from pytest_homeassistant.common import (
+        MockConfigEntry,
+        async_fire_mqtt_message,
+        async_fire_time_changed_exact,
+        flush_store,
+    )
+    from pytest_homeassistant.components.recorder.common import (
+        async_wait_recording_done,
+    )
+    from pytest_homeassistant.test_util.aiohttp import (
+        AiohttpClientMocker,
+        AiohttpClientMockResponse,
+        mock_aiohttp_client,
+    )
+
+else:
+    PYTEST_HOMEASSISTANT_PLUGIN = "pytest_homeassistant_custom_component"
+
+    from pytest_homeassistant_custom_component.common import (  # type: ignore
+        MockConfigEntry,
+        async_fire_mqtt_message,
+        async_fire_time_changed_exact,
+        flush_store,
+    )
+    from pytest_homeassistant_custom_component.components.recorder.common import (  # type: ignore
+        async_wait_recording_done,
+    )
+    from pytest_homeassistant_custom_component.test_util.aiohttp import (  # type: ignore
+        AiohttpClientMocker,
+        AiohttpClientMockResponse,
+        mock_aiohttp_client,
+    )
 
 if TYPE_CHECKING:
     from typing import (
@@ -81,9 +110,6 @@ if TYPE_CHECKING:
     MqttMockHAClientGenerator = Callable[..., Coroutine[Any, Any, MqttMockHAClient]]
 
     from pytest import CaptureFixture, FixtureRequest, LogCaptureFixture
-    from pytest_homeassistant.test_util.aiohttp import (
-        AiohttpClientMocker,
-    )
 
     from custom_components.meross_lan.helpers.component_api import ComponentApi
     from custom_components.meross_lan.helpers.device import Device

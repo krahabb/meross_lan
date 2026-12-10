@@ -10,7 +10,6 @@ from homeassistant.config_entries import ConfigEntry, ConfigEntryState, ConfigFl
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import discovery_flow
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
-from pytest_homeassistant.common import async_fire_mqtt_message
 
 from custom_components.meross_lan import const as mlc
 from custom_components.meross_lan.config_flow import ConfigFlow
@@ -233,7 +232,7 @@ async def test_mqtt_discovery_config_flow(hass: "HomeAssistant", hamqtt_mock):
         from_=mc.TOPIC_REQUEST.format(device_id),
     )
 
-    async_fire_mqtt_message(hass, topic, payload.json)
+    helpers.async_fire_mqtt_message(hass, topic, payload.json)
     await hass.async_block_till_done()
 
     flow = hass.config_entries.flow

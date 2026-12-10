@@ -6,7 +6,6 @@ from unittest import mock
 
 from homeassistant.helpers import device_registry as dr
 import paho.mqtt.client as paho_mqtt
-from pytest_homeassistant.common import flush_store
 
 from custom_components.meross_lan import const as mlc
 from custom_components.meross_lan.helpers.meross_profile import MerossProfile
@@ -147,7 +146,7 @@ async def test_meross_profile(
             connect_calls,
             any_order=True,
         )
-        await flush_store(profile._store)
+        await helpers.flush_store(profile._store)
         # check the store has been persisted with cloudapi fresh device list
         profile_storage_data = hass_storage[tc.MOCK_PROFILE_STORE_KEY]["data"]
         expected_storage_device_info_data = {
@@ -286,11 +285,25 @@ async def test_meross_profile_with_device(
         # assert device._mqtt_connected is device._mqtt_connection
 
         # check the device registry has the device name from the cloud (stored)
+        if mlc.HA_VERSION >= (2026, 9):
+
+            def _get_device_entry():
+                return dr.async_get(hass).async_get_device_by_identifier(
+                    (mlc.DOMAIN, device_context.device_id),
+                    device_context.config_entry_id,
+                )
+
+        else:
+
+            def _get_device_entry():
+                return dr.async_get(hass).async_get_device(
+                    identifiers={(mlc.DOMAIN, device_context.device_id)}
+                )
+
         assert (
-            device_entry := dr.async_get(hass).async_get_device_by_identifier(
-                (mlc.DOMAIN, device_context.device_id), device_context.config_entry_id
-            )
+            device_entry := _get_device_entry()
         ) and device_entry.name == tc.MOCK_PROFILE_MSS310_DEVNAME_STORED
+
         # now the profile should query the cloudapi and get an updated device_info list
         await device_context.time_mock.async_tick(
             mlc.PARAM_CLOUDPROFILE_DELAYED_SETUP_TIMEOUT
@@ -304,9 +317,7 @@ async def test_meross_profile_with_device(
         )
         # check the device name was updated from cloudapi query
         assert (
-            device_entry := dr.async_get(hass).async_get_device_by_identifier(
-                (mlc.DOMAIN, device_context.device_id), device_context.config_entry_id
-            )
+            device_entry := _get_device_entry()
         ) and device_entry.name == tc.MOCK_PROFILE_MSS310_DEVNAME
         assert cloudapi_mock.api_calls[cloudapi.API_DEVICE_DEVLIST_PATH] == 1
 

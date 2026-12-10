@@ -9,9 +9,6 @@ from zoneinfo import ZoneInfo
 from homeassistant.const import STATE_UNAVAILABLE
 import homeassistant.util.dt as dt_util
 import pytest
-from pytest_homeassistant.components.recorder.common import (
-    async_wait_recording_done,
-)
 
 from custom_components.meross_lan import const as mlc
 from custom_components.meross_lan.devices.mss import (
@@ -319,7 +316,7 @@ async def test_consumption_with_reload(request, hass: "HomeAssistant"):
             assert consumptionstate and (consumptionstate.state == STATE_UNAVAILABLE)
             estimatestate = context.get_hass_state(context.sensor_electricity_entity_id)
             assert estimatestate and (estimatestate.state == STATE_UNAVAILABLE)
-            await async_wait_recording_done(hass)
+            await helpers.async_wait_recording_done(hass)
 
             # move the time before reloading to make the emulator accumulate some energy
             await context.time_mock.async_tick(dt.timedelta(seconds=2 * TEST_DURATION))

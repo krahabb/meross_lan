@@ -18,14 +18,10 @@
 from unittest.mock import patch
 
 import pytest
-from pytest_homeassistant.test_util.aiohttp import (
-    AiohttpClientMocker,
-    mock_aiohttp_client,
-)
 
 from . import helpers
 
-pytest_plugins = "pytest_homeassistant"
+pytest_plugins = helpers.PYTEST_HOMEASSISTANT_PLUGIN
 
 
 # Test initialization must ensure custom_components are enabled
@@ -45,6 +41,11 @@ def auto_enable(request: pytest.FixtureRequest, disable_debug):
         has_recorder = "recorder_mock" in request.fixturenames
         if has_recorder:
             request.getfixturevalue("recorder_mock")
+
+        if helpers.mlc.HA_VERSION < (2026, 11):
+            # required for pytest_homeassistant_custom_component
+            hass = request.getfixturevalue("hass")
+            hass.data.pop("custom_components")
     yield
 
 
@@ -139,7 +140,7 @@ def aioclient_mock(hass):
     (also) add patching for the dedicated aiohttp.ClientSession in our http client
     because the default HA api is not able to provide the needed features."""
 
-    with mock_aiohttp_client() as aioclient_mocker:
+    with helpers.mock_aiohttp_client() as aioclient_mocker:
 
         from custom_components.meross_lan.merossclient.client.http import (
             HttpClient,
@@ -158,7 +159,7 @@ def aioclient_mock(hass):
 
 
 @pytest.fixture()
-def cloudapi_mock(aioclient_mock: AiohttpClientMocker):
+def cloudapi_mock(aioclient_mock: helpers.AiohttpClientMocker):
     with helpers.CloudApiMocker(aioclient_mock) as _cloudapi_mock:
         yield _cloudapi_mock
 

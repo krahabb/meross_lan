@@ -3,8 +3,6 @@
 from time import time
 import typing
 
-from pytest_homeassistant.common import async_fire_mqtt_message
-
 from custom_components.meross_lan.merossclient.protocol import (
     const as mc,
     namespaces as mn,
@@ -49,7 +47,7 @@ async def test_hamqtt_device_session(
         # since nothing is (yet) built at the moment, we expect this message
         # will go through all of the initialization process of ComponentApi
         # and then manage the message
-        async_fire_mqtt_message(hass, topic_publish, message_bind_set.json)
+        helpers.async_fire_mqtt_message(hass, topic_publish, message_bind_set.json)
         await hass.async_block_till_done()
 
         hamqtt_mock.async_publish_mock.assert_any_call(
@@ -78,7 +76,7 @@ async def test_hamqtt_device_session(
             from_=topic_publish,
             triggerSrc=mc.HEADER_TRIGGERSRC_DEVBOOT,
         )
-        async_fire_mqtt_message(hass, topic_publish, message_clock_push.json)
+        helpers.async_fire_mqtt_message(hass, topic_publish, message_clock_push.json)
         await hass.async_block_till_done()
         # check the PUSH was replied
         header_clock_reply = helpers.DictMatcher(message_clock_push[mc.KEY_HEADER])
@@ -107,7 +105,9 @@ async def test_hamqtt_device_session(
             from_=topic_publish,
             triggerSrc=mc.HEADER_TRIGGERSRC_DEVBOOT,
         )
-        async_fire_mqtt_message(hass, topic_publish, message_consumption_push.json)
+        helpers.async_fire_mqtt_message(
+            hass, topic_publish, message_consumption_push.json
+        )
         await hass.async_block_till_done()
         # check the PUSH was replied
         header_consumption_reply = helpers.DictMatcher(message_consumption_push.header)
