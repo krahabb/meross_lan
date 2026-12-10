@@ -45,7 +45,7 @@ if TYPE_CHECKING:
     )
 
     from homeassistant.config_entries import ConfigEntry
-    from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+    from homeassistant.core import HomeAssistant
     from homeassistant.helpers.device_registry import DeviceInfo
     from homeassistant.helpers.entity_platform import EntityPlatform
 
@@ -78,9 +78,6 @@ class ConfigEntryManager(logging.Loggable):
     """
 
     if TYPE_CHECKING:
-
-        class DeviceEntryIdType(TypedDict):
-            identifiers: set[tuple[str, str]]
 
         ROOT_LOGGER: Final[logging._Logger]
 
@@ -228,12 +225,17 @@ class ConfigEntryManager(logging.Loggable):
 
     def get_device_entry_info(self, index_value, /) -> "DeviceInfo | None":
         """
-        Return the DeviceRegistry entry for a given channel (if any).
+        Return the DeviceInfo for a given channel/index (if any).
         By default this returns self.device_entry but derived classes
         (like Hub) could override this to return different entries
         for different channels.
         """
         return None
+
+    def get_or_create_device_entry(self, device_info: "DeviceInfo"):
+        return self.parent.get_or_create_device_entry(
+            self.config_entry.entry_id, device_info
+        )
 
     async def async_setup_entry(
         self, hass: "HomeAssistant", config_entry: "ConfigEntry", /

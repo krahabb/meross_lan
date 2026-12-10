@@ -36,18 +36,48 @@ if TYPE_CHECKING:
         Iterable,
         Iterator,
         Mapping,
+        NotRequired,
+        TypedDict,
         Unpack,
     )
 
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
+    from ..merossclient import Descriptor
     from ..merossclient.protocol import types as mt
     from ..merossclient.protocol.types import MerossPayloadType, MerossRequestType
     from .component_api import ComponentApi
-    from .entity import Entity, ParserEntity
+    from .entity import Entity
     from .meross_profile import DeviceInfoType
     from .mqtt_profile import MQTTConnection, MQTTProfile
+
+    type DeviceEntryIdentifier = tuple[str, str]
+
+    class BaseDeviceInfoArgs(TypedDict):
+        identifiers: NotRequired[set[DeviceEntryIdentifier]]
+        name: NotRequired[str | None]
+        model: NotRequired[str | None]
+        hw_version: NotRequired[str | None]
+        sw_version: NotRequired[str | None]
+        manufacturer: NotRequired[str | None]
+        connections: NotRequired[set[DeviceEntryIdentifier]]
+
+    class DeviceInfoArgs(BaseDeviceInfoArgs):
+        via_device_id: NotRequired[str]
+        via_device: NotRequired[
+            DeviceEntryIdentifier
+        ]  # deprecated in favor of 'via_device_id'
+
+    def build_device_info(**kwargs: Unpack[DeviceInfoArgs]) -> dr.DeviceInfo: ...
+
+
+if mlc.HA_VERSION >= (2026, 11):
+    build_device_info = dr.DeviceInfo  # type: ignore
+else:
+    # dr.DeviceInfo is a TypedDict
+    def build_device_info(**kwargs: "Unpack[DeviceInfoArgs]") -> dr.DeviceInfo:
+        return dr.DeviceInfo(kwargs)  # type: ignore
 
 
 class BaseDevice(device.PhysicalDevice):
@@ -60,20 +90,19 @@ class BaseDevice(device.PhysicalDevice):
     """
 
     if TYPE_CHECKING:
+        from ..devices.hub import Hub
+
+        parent: Final[Hub | ComponentApi]  # type: ignore[override]
 
         # to be implemented in derived classes
         device_registry: dr.DeviceRegistry
-        device_entry: dr.DeviceEntry
         device_info: dr.DeviceInfo
+        device_entry: dr.DeviceEntry
         entities_iterable: Iterable[Entity]
         update_firmware: UpdateEntity | None
 
         class Args(device.PhysicalDevice.Args):
-            pass
-
-        def __init__(
-            self, id, parent: ConfigEntryManager, /, **kwargs: Unpack[Args]
-        ): ...
+            device_entry: NotRequired[dr.DeviceEntry]
 
     _AUTO_INIT = ("update_firmware",)
     _AUTO_DESTROY = _AUTO_INIT
@@ -82,6 +111,14 @@ class BaseDevice(device.PhysicalDevice):
         "device_entry",
         "device_info",
     )
+
+    def __init__(
+        self, id: str, parent: "Hub | ComponentApi", /, **kwargs: "Unpack[Args]"
+    ):
+        self.device_registry = parent.device_registry
+        self.device_entry = kwargs.pop("device_entry")
+        self.device_info = build_device_info(identifiers=self.device_entry.identifiers)
+        super().__init__(id, parent, **kwargs)
 
     @property
     @override
@@ -109,9 +146,9 @@ class BaseDevice(device.PhysicalDevice):
             entity.set_unavailable()
 
     # interface: self
-    device_registry = NotImplemented
-    device_entry = NotImplemented
-    device_info = NotImplemented
+    # device_registry = NotImplemented
+    # device_entry = NotImplemented
+    # device_info = NotImplemented
     entities_iterable = NotImplemented
     update_firmware = NotImplemented
 
@@ -138,6 +175,20 @@ class BaseDevice(device.PhysicalDevice):
                 or device_entry
             )
         return kwargs
+
+    @staticmethod
+    def build_device_info_from_descriptor(
+        descriptor: "Descriptor", /, **kwargs: "Unpack[DeviceInfoArgs]"
+    ):
+        return build_device_info(
+            identifiers={(mlc.DOMAIN, descriptor.id)},
+            manufacturer=mc.MANUFACTURER,
+            name=descriptor.productname,
+            model=descriptor.type,
+            hw_version=descriptor.hw_version,
+            sw_version=descriptor.fw_version,
+            **kwargs,  # type: ignore
+        )
 
 
 class Device(ConfigEntryManager, BaseDevice, device.Device):
@@ -590,21 +641,30 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                 "the configuration by hitting 'Configure' "
                 "in the integration configuration page"
             )
-        self.device_registry = api.device_registry
-        self.device_entry = api.device_registry.async_get_or_create(
-            config_entry_id=config_entry.entry_id,
-            connections={(dr.CONNECTION_NETWORK_MAC, descriptor.macAddress)},
-            manufacturer=mc.MANUFACTURER,
-            name=descriptor.productname,
-            model=descriptor.fqtype,
-            hw_version=descriptor.hw_version,
-            sw_version=descriptor.fw_version,
-            identifiers={(mlc.DOMAIN, device_id)},
+        self.device_timestamp = 0
+        self.device_timedelta = 0
+        self._check_device_time_enabled = False
+        self.device_timedelta_log_epoch = 0
+        self.device_timedelta_config_epoch = 0
+        self.profile = None
+        device_entry = api.get_or_create_device_entry(
+            config_entry.entry_id,
+            BaseDevice.build_device_info_from_descriptor(
+                descriptor,
+                connections={(dr.CONNECTION_NETWORK_MAC, descriptor.macAddress)},
+            ),
         )
-        if mlc.HA_VERSION >= (2026, 11):
-            self.device_info = dr.DeviceInfo(identifiers=self.device_entry.identifiers)
-        else:
-            self.device_info: "dr.DeviceInfo" = {"identifiers": self.device_entry.identifiers}  # type: ignore
+        ConfigEntryManager.__init__(
+            self,
+            device_id,
+            api,
+            config_entry,
+            # Configure BaseDevice
+            device_entry=device_entry,  # type: ignore[argument]
+            # Configure AbstractClient
+            key=config_entry.data.get(mlc.CONF_KEY) or "",  # type: ignore[argument]
+            descriptor=descriptor,  # type: ignore[argument],
+        )
         if descriptor.type.startswith(mc.TYPE_MFC100):
             # This device presents various features on different channels
             # but we prefer to show them as a single device and
@@ -612,21 +672,6 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             self.device_entries_info = {
                 channel: self.device_info for channel in range(3)
             }
-        self.device_timestamp = 0
-        self.device_timedelta = 0
-        self._check_device_time_enabled = False
-        self.device_timedelta_log_epoch = 0
-        self.device_timedelta_config_epoch = 0
-        self.profile = None
-        ConfigEntryManager.__init__(
-            self,
-            device_id,
-            api,
-            config_entry,
-            # configure AbstractClient
-            key=config_entry.data.get(mlc.CONF_KEY) or "",  # type: ignore[argument]
-            descriptor=descriptor,  # type: ignore[argument],
-        )
         self.sensor_protocol = ProtocolSensor(None, self)
         PersistentButton(
             None,
@@ -832,33 +877,22 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             type(index_value)
         )
         identifiers = {(mlc.DOMAIN, f"{self.id}_{index_value}")}
-        if mlc.HA_VERSION >= (2026, 9):
-            # TODO: migrate to using proper 'child' devices for channels instead of using via_device_id
-            # According to docs, we should be able to just migrate this api and HA core will take care of
-            # migrating any existing entry to a proper child device.
-            self.device_registry.async_get_or_create(
-                config_entry_id=self.config_entry.entry_id,
+        self.get_or_create_child_device_entry(
+            build_device_info(
+                identifiers=identifiers,
                 manufacturer=mc.MANUFACTURER,
                 name=f"{self.device_entry.name} Channel {index_value}",
                 model=self.device_entry.model,
-                via_device_id=self.device_entry.id,
-                identifiers=identifiers,
             )
-        else:
-            self.device_registry.async_get_or_create(
-                config_entry_id=self.config_entry.entry_id,
-                manufacturer=mc.MANUFACTURER,
-                name=f"{self.device_entry.name} Channel {index_value}",
-                model=self.device_entry.model,
-                via_device=next(iter(self.device_entry.identifiers)),
-                identifiers=identifiers,
-            )
-        if mlc.HA_VERSION >= (2026, 11):
-            device_info = dr.DeviceInfo(identifiers=identifiers)
-        else:
-            device_info: "dr.DeviceInfo" = {"identifiers": identifiers}  # type: ignore
+        )
+        device_info = build_device_info(identifiers=identifiers)
         self.device_entries_info[index_value] = device_info
         return device_info
+
+    def get_or_create_child_device_entry(self, device_info: dr.DeviceInfo):
+        return self.parent.get_or_create_child_device_entry(
+            self.config_entry.entry_id, self.device_entry, device_info
+        )
 
     # interface: ConfigEntryManager
     @override
@@ -1646,24 +1680,10 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                             if not newname:
                                 continue
                             channel_name = f"{newname} Channel {channel}"
-                        if mlc.HA_VERSION >= (2026, 11):
-                            if TYPE_CHECKING:
-                                assert isinstance(device_entry_info.identifiers, set)
-                            device_entry = (
-                                self.device_registry.async_get_device_by_identifier(
-                                    next(iter(device_entry_info.identifiers)),
-                                    self.config_entry.entry_id,
-                                )
-                            )
-                        elif mlc.HA_VERSION >= (2026, 9):
-                            device_entry = self.device_registry.async_get_device_by_identifier(
-                                next(iter(device_entry_info["identifiers"])),  # type: ignore
-                                self.config_entry.entry_id,
-                            )
-                        else:
-                            device_entry = self.device_registry.async_get_device(
-                                **device_entry_info  # type: ignore
-                            )
+                        device_entry = self.parent.get_device_entry(
+                            (mlc.DOMAIN, f"{self.id}_{channel}"),
+                            self.config_entry.entry_id,
+                        )
                         if device_entry and (channel_name != device_entry.name):
                             self.device_registry.async_update_device(
                                 device_entry.id, name=channel_name

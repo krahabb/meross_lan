@@ -31,7 +31,15 @@ from .mqtt_profile import MQTTConnection, MQTTProfile
 
 if TYPE_CHECKING:
 
-    from typing import Any, Callable, Coroutine, Final, Literal, Unpack
+    from typing import (
+        Any,
+        Callable,
+        Coroutine,
+        Final,
+        NotRequired,
+        TypedDict,
+        Unpack,
+    )
 
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import (
@@ -784,6 +792,79 @@ class ComponentApi(MQTTProfile):
         ):
             return progress
         return None
+
+    if mlc.HA_VERSION >= (2026, 11):
+        # dr.DeviceInfo migrated to dataclass
+        def get_or_create_device_entry(
+            self, config_entry_id: str, device_info: dr.DeviceInfo
+        ):
+            return self.device_registry.async_get_or_create_from_info(
+                config_entry_id=config_entry_id, device_info=device_info
+            )
+
+        def get_or_create_child_device_entry(
+            self,
+            config_entry_id: str,
+            device_entry: dr.DeviceEntry,
+            device_info: dr.DeviceInfo,
+        ):
+            device_info.via_device_id = device_entry.id
+            return self.device_registry.async_get_or_create_from_info(
+                config_entry_id=config_entry_id, device_info=device_info
+            )
+
+    elif mlc.HA_VERSION >= (2026, 8):
+        # dr.DeviceInfo still a TypedDict - deprecated "via_device"
+        def get_or_create_device_entry(
+            self, config_entry_id: str, device_info: dr.DeviceInfo
+        ):
+            return self.device_registry.async_get_or_create(
+                config_entry_id=config_entry_id, **device_info
+            )
+
+        def get_or_create_child_device_entry(
+            self,
+            config_entry_id: str,
+            device_entry: dr.DeviceEntry,
+            device_info: dr.DeviceInfo,
+        ):
+            device_info["via_device_id"] = device_entry.id
+            return self.device_registry.async_get_or_create(
+                config_entry_id=config_entry_id, **device_info
+            )
+
+    else:
+        # Legacy - dr.DeviceInfo still a TypedDict
+        def get_or_create_device_entry(
+            self, config_entry_id: str, device_info: dr.DeviceInfo
+        ):
+            return self.device_registry.async_get_or_create(
+                config_entry_id=config_entry_id, **device_info
+            )
+
+        def get_or_create_child_device_entry(
+            self,
+            config_entry_id: str,
+            device_entry: dr.DeviceEntry,
+            device_info: dr.DeviceInfo,
+        ):
+            device_info["via_device"] = next(iter(device_entry.identifiers))
+            return self.device_registry.async_get_or_create(
+                config_entry_id=config_entry_id, **device_info
+            )
+
+    if mlc.HA_VERSION >= (2026, 8):
+        # Device identifiers unique within a ConfigEntry
+        def get_device_entry(self, identifier: tuple[str, str], config_entry_id: str):
+            return self.device_registry.async_get_device_by_identifier(
+                identifier,
+                config_entry_id,
+            )
+
+    else:
+
+        def get_device_entry(self, identifier: tuple[str, str], config_entry_id: str):
+            return self.device_registry.async_get_device(identifiers={identifier})
 
     def get_bt_client(self, uuid: str):
         for bt_device in self._bt_devices.values():
