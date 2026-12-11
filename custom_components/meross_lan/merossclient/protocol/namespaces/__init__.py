@@ -1179,7 +1179,7 @@ Appliance_GarageDoor_Config = ns(
     "Appliance.GarageDoor.Config", mc.KEY_CONFIG, 110, G_E, S_D, C_CFG
 )
 Appliance_GarageDoor_MultipleConfig = ns(
-    "Appliance.GarageDoor.MultipleConfig", mc.KEY_CONFIG, 140, GS_LIS_C, C_CFG
+    "Appliance.GarageDoor.MultipleConfig", mc.KEY_CONFIG, 140, G_LIS, S_DI, IDX_C, C_CFG
 )
 Appliance_GarageDoor_State = ns(
     "Appliance.GarageDoor.State", mc.KEY_STATE, -1, G_DIS, S_DI, IDX_C, DIG, C_CTL

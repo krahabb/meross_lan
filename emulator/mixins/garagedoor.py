@@ -49,18 +49,14 @@ class GarageDoorMixin(Emulator if TYPE_CHECKING else object):
         p_config: list = self.namespaces[mn.Appliance_GarageDoor_MultipleConfig][
             mc.KEY_CONFIG
         ]
-        p_state = self.descriptor.digest[mc.KEY_GARAGEDOOR]
-        for p_channel_payload in payload[mc.KEY_CONFIG]:
-            """{"channel":3,"doorEnable":0,"timestamp":1699130748,"timestampMs":663,"signalClose":10000,"signalOpen":10000,"buzzerEnable":1}"""
-            p_channel_config = update_dict_strict_by_index(p_config, p_channel_payload)
-            p_channel_config[mc.KEY_TIMESTAMP] = self.epoch
-            p_channel_state = get_element_by_key(p_state, p_channel_payload)
-            if (mc.KEY_DOORENABLE in p_channel_state) and (
-                mc.KEY_DOORENABLE in p_channel_payload
-            ):
-                p_channel_state[mc.KEY_DOORENABLE] = p_channel_payload[
-                    mc.KEY_DOORENABLE
-                ]
+        p_channel_config = update_dict_strict_by_index(p_config, payload[mc.KEY_CONFIG])
+        p_channel_config[mc.KEY_TIMESTAMP] = self.epoch
+        if mc.KEY_DOORENABLE in p_channel_config:
+            p_channel_state = get_element_by_key(
+                self.descriptor.digest[mc.KEY_GARAGEDOOR], p_channel_config
+            )
+            if mc.KEY_DOORENABLE in p_channel_state:
+                p_channel_state[mc.KEY_DOORENABLE] = p_channel_config[mc.KEY_DOORENABLE]
 
         return mc.METHOD_SETACK, {}
 
