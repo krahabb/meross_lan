@@ -497,7 +497,17 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             ".devices.rollershutter.RollerShutterAdjustSwitch"
         ),
         mn.Appliance_System_Clock: FACTORY_IGNORE,
-        mn.Appliance_System_Debug: FACTORY_IGNORE,
+        mn.Appliance_System_Debug: NamespaceHandler.Factory(
+            ".devices.system_debug.SystemDebugNamespaceHandler",
+            True,
+            {
+                "config": (
+                    600,
+                    1800,
+                    NamespaceHandler.async_polling_strategy_default,
+                )
+            },
+        ),
         mn.Appliance_System_DNDMode: NamespaceHandler.Factory(".light.DNDLight"),
         mn.Appliance_System_LedMode: NamespaceHandler.Factory(".devices.misc.LedMode"),
         mn.Appliance_System_Online: FACTORY_IGNORE,
