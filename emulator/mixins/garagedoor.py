@@ -81,10 +81,17 @@ class GarageDoorMixin(Emulator if TYPE_CHECKING else object):
 
     def _SET_Appliance_GarageDoor_State(self, header, payload):
         p_channel_payload: "mt.garagedoor.State" = payload[mc.KEY_STATE]
-        p_channel_state = get_element_by_key(
-            self.descriptor.digest[mc.KEY_GARAGEDOOR], p_channel_payload
-        )
-        p_response = dict(p_channel_state)
+        p_garageDoor = self.descriptor.digest[mc.KEY_GARAGEDOOR]
+        p_channel_state = get_element_by_key(p_garageDoor, p_channel_payload)
+        if (len(p_garageDoor) > 1) and (
+            self.descriptor.firmware.get(mc.KEY_VERSION) == "4.2.8"
+        ):
+            # msg200 fw 4.2.8 acks with the state of all the channels
+            # followed by a scalar 'execute' flag
+            p_response = [*(dict(p) for p in p_garageDoor), 1]
+        else:
+            p_response = dict(p_channel_state)
+            p_response[mc.KEY_EXECUTE] = 1
         request_open = p_channel_payload[mc.KEY_OPEN]
         if request_open != p_channel_state[mc.KEY_OPEN]:
 
@@ -95,5 +102,4 @@ class GarageDoorMixin(Emulator if TYPE_CHECKING else object):
                 self.OPENDURATION if request_open else self.CLOSEDURATION,
                 _state_update_callback,
             )
-        p_response[mc.KEY_EXECUTE] = 1
         return mc.METHOD_SETACK, {mc.KEY_STATE: p_response}

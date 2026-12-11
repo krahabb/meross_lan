@@ -347,13 +347,24 @@ class GarageDoor(Cover.RestoreEntity, Cover):
         Update (2024-01-02): issue #361 points to the fact the payload is a list and
         so it looks that even garageDoors are (fully) moving to a 'channelized' struct
         {"state": [{"channel": 0, "open": 0, "lmTime": 0, "execute": 1}]}
+        Update: msg200 fw 4.2.8 replies with the state of all of the channels
+        followed by a scalar 'execute' flag:
+        {"state": [{"channel": 1, "open": 0, ...}, {"channel": 2, ...}, ..., 1]}
         """
         self._transition_cancel()
 
         p_state = response.payload[mc.KEY_STATE]
         if type(p_state) is list:
-            # we eventually expect a 1 item list with our channel of course
-            p_state = p_state[0]
+            p_state = self._get_channel_state(p_state)
+            if p_state is None:
+                self.log(
+                    self.WARNING,
+                    "Missing channel state in response payload: %s",
+                    str(response.payload),
+                    timeout=14400,
+                )
+                self.flush_state()
+                return
         _open = p_state[mc.KEY_OPEN]
         self.is_closed = not _open
         if p_state.get(mc.KEY_EXECUTE) and open_request != _open:
@@ -376,6 +387,24 @@ class GarageDoor(Cover.RestoreEntity, Cover):
             )
 
         self.flush_state()
+
+    def _get_channel_state(self, p_state: list, /) -> "dict | None":
+        """Extracts our channel state from a list payload in the SETACK. This also
+        merges a trailing scalar 'execute' flag (msg200 fw 4.2.8) in the result."""
+        channel = self.index.value
+        p_channel_state = None
+        p_execute = None
+        for p in p_state:
+            if type(p) is dict:
+                if p.get(mc.KEY_CHANNEL) == channel:
+                    p_channel_state = p
+            elif type(p) is int:
+                p_execute = p
+        if p_channel_state is None:
+            return None
+        if (p_execute is not None) and (mc.KEY_EXECUTE not in p_channel_state):
+            p_channel_state = p_channel_state | {mc.KEY_EXECUTE: p_execute}
+        return p_channel_state
 
     @override
     def __call__(self, payload: "mt.garagedoor.State", /):
