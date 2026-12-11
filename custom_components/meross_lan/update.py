@@ -52,7 +52,11 @@ class UpdateEntity(Entity, update.UpdateEntity):
         self.latest_version = None
         self.release_summary = None
         Entity.__init__(
-            self, device.id if device is not parent else None, parent, device_info=None
+            self,
+            device.id if device is not parent else None,
+            parent,
+            device_info=None,
+            name=device.display_name,  # Useful when not linking to a device (#782)
         )
 
     def update_latest_version(self, latest_version_info: "LatestVersionType | None"):
