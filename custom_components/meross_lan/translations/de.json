@@ -23,7 +23,30 @@
                 }
             }
         },
+        "binary_sensor": {
+            "appliance_system_debug-cloud_linkstatus": {
+                "name": "Cloud-Verbindung"
+            }
+        },
         "sensor": {
+            "appliance_system_debug-system_sysuptime": {
+                "name": "Betriebszeit"
+            },
+            "appliance_system_debug-network_rssi": {
+                "name": "WLAN-RSSI"
+            },
+            "appliance_system_debug-network_channel": {
+                "name": "WLAN-Kanal"
+            },
+            "appliance_system_debug-network_wifidisconnectcount": {
+                "name": "WLAN-Verbindungsabbrüche"
+            },
+            "appliance_system_debug-cloud_sysdisconnectcount": {
+                "name": "Cloud-Verbindungsabbrüche"
+            },
+            "appliance_system_debug-system_memfree": {
+                "name": "Freier Speicher"
+            },
             "smoke_alarm_status": {
                 "state": {
                     "error_temperature": "Fehler: Temperatursensor",
