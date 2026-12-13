@@ -152,6 +152,7 @@ Special mention also for:
 - [@Gronda74](https://github.com/Gronda74) - fixing [issue](https://github.com/krahabb/meross_lan/issues/69)
 - [@GeorgeCaliment](https://github.com/GeorgeCaliment) - MRS200 [enhancements](https://github.com/krahabb/meross_lan/issues/73)
 - [@ikoz](https://github.com/ikoz) - MTS200 [enhancements](https://github.com/krahabb/meross_lan/discussions/242)
+- [@SoftwareSchmied](https://github.com/SoftwareSchmied) - Various contributions starting from v6.0.0 (fixes and features)
 
 who greatly helped me fixing issues or developing nice enhancements to the component
 
