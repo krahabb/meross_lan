@@ -16,11 +16,15 @@ These are the two main use cases:
 
 HAVE FUN! 😎
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### HACS
 
-In your HA frontend go to `HACS -> Integrations`, search for 'Meross LAN' and hit 'Install'
+Starting from HA core 2026.11 [hacs] has been 'incorporated' in the [Marketplace](https://www.home-assistant.io/integrations/marketplace/)
+but the logic is the same.
+
+(On older cores) from your frontend go to `HACS -> Integrations`, search for 'Meross LAN' and hit 'Install'
 You'll have to restart HA to let it recognize the new integration.
 
 ### Manual installation
@@ -32,6 +36,7 @@ Depending on the type of HA installation you might have to follow specific instr
 This is working for a standard 'core' installation but should work for any other flavour: remember to set the appropriate ownership and access rights on your copied files so the homeassistant user running your instance is able to read and execute the integration code.
 
 Restart HA to let it play.
+<!-- ha-marketplace:exclude-end -->
 
 ## Setup
 
