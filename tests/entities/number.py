@@ -18,6 +18,7 @@ from custom_components.meross_lan.devices.thermostat import (
 from custom_components.meross_lan.devices.thermostat.mts200 import Mts200Climate
 from custom_components.meross_lan.devices.thermostat.mts300 import Mts300Climate
 from custom_components.meross_lan.devices.thermostat.mts960 import Mts960Climate
+from custom_components.meross_lan.fan import Fan_Config
 from custom_components.meross_lan.helpers.entity import Entity
 from custom_components.meross_lan.merossclient.protocol import (
     const as mc,
@@ -55,16 +56,7 @@ class EntityTest(EntityComponentTest):
     NAMESPACES_ENTITIES = {
         mn.Appliance_Config_Calibration: [NumberParser] * 3,
         mn.Appliance_Config_Alarm: [NumberParser],
-        mn.Appliance_GarageDoor_Config: [
-            gd.GarageConfigNumber,
-            gd.GarageConfigNumber,  # doorOpenDuration
-            gd.GarageConfigNumber,  # doorCloseDuration
-        ],
-        mn.Appliance_GarageDoor_MultipleConfig: [
-            gd.GarageConfigNumber,
-            gd.GarageConfigNumber,
-        ],
-        mn.Appliance_RollerShutter_Config: [NumberParser] * 2,
+        mn.Appliance_Control_Fan_Config: [Fan_Config],
         mn.Appliance_Control_Presence_Config: [
             ms600.NumberParser,  # nobodytime
             ms600.NumberParser,  # distance
@@ -82,6 +74,16 @@ class EntityTest(EntityComponentTest):
             NumberParser,  # fan_hold_time
         ],
         mn_t.Appliance_Control_Thermostat_Overheat: [MtsOverheatNumber],
+        mn.Appliance_GarageDoor_Config: [
+            gd.GarageConfigNumber,
+            gd.GarageConfigNumber,  # doorOpenDuration
+            gd.GarageConfigNumber,  # doorCloseDuration
+        ],
+        mn.Appliance_GarageDoor_MultipleConfig: [
+            gd.GarageConfigNumber,
+            gd.GarageConfigNumber,
+        ],
+        mn.Appliance_RollerShutter_Config: [NumberParser] * 2,
     }
     HUB_SUBDEVICES_ENTITIES = {
         mc.TYPE_MS100: {

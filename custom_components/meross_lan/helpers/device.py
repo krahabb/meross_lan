@@ -415,6 +415,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             ".devices.diffuser.DiffuserSpray"
         ),
         mn.Appliance_Control_Fan: NamespaceHandler.Factory(".fan.Fan"),
+        mn.Appliance_Control_Fan_Config: NamespaceHandler.Factory(".fan.Fan_Config"),
         mn.Appliance_Control_FilterMaintenance: NamespaceHandler.Factory(
             ".sensor.FilterMaintenanceSensor"
         ),

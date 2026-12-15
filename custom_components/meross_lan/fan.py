@@ -4,6 +4,7 @@ from homeassistant.components import fan
 
 from .helpers.entity import ToggleXParser
 from .merossclient.protocol import const as mc
+from .number import NumberParser
 
 if TYPE_CHECKING:
     from typing import Final
@@ -68,37 +69,33 @@ class Fan(ToggleXParser, fan.FanEntity):
     async def async_set_percentage(self, percentage: int):
         if not percentage and self.handler_togglex:
             await self.handler_togglex.async_set(self.index | {mc.KEY_ONOFF: 0})
-            self.percentage = 0
-            self.is_on = False
-            self.flush_state()
         else:
-            await self.async_request_parse_ex(
+            await self.async_request_payload(
                 {mc.KEY_SPEED: round(percentage * self.speed_count / 100)}
             )
+        self.percentage = percentage
+        self.is_on = bool(percentage)
+        self.flush_state()
         self.schedule_callback(self.REFRESH_DELAY, self.__async_refresh)
 
     @override
     async def async_turn_on(
         self, percentage: int | None = None, preset_mode: str | None = None, **kwargs
     ):
-        if self.handler_togglex:
-            if percentage:
-                # should auto turn on with current (last) speed at least on mfc100
-                await self.async_request_parse_ex(
-                    {mc.KEY_SPEED: round(percentage * self.speed_count / 100)}
-                )
-            else:
-                await self.handler_togglex.async_set_parse({mc.KEY_ONOFF: 1}, self)
-        else:
-            await self.async_request_parse_ex(
-                {
-                    mc.KEY_SPEED: (
-                        round(percentage * self.speed_count / 100)
-                        if percentage
-                        else self._saved_speed
-                    )
-                }
+        if percentage:
+            # should auto turn on at least on mfc100
+            await self.async_request_payload(
+                {mc.KEY_SPEED: round(percentage * self.speed_count / 100)}
             )
+            self.percentage = percentage
+        else:
+            if self.handler_togglex:
+                await self.handler_togglex.async_set(self.index | {mc.KEY_ONOFF: 1})
+            else:
+                await self.async_request_payload({mc.KEY_SPEED: self._saved_speed})
+            self.percentage = round(self._saved_speed * 100 / self.speed_count)
+        self.is_on = True
+        self.flush_state()
         self.schedule_callback(self.REFRESH_DELAY, self.__async_refresh)
 
     @override
@@ -123,11 +120,11 @@ class Fan(ToggleXParser, fan.FanEntity):
                 pass
             speed: int = payload[mc.KEY_SPEED]
             if speed:
+                self._saved_speed = speed
                 if speed > self.speed_count:
                     self.speed_count = speed
                 self.percentage = round(speed * 100 / self.speed_count)
                 if not self.handler_togglex:
-                    self._saved_speed = speed
                     self.is_on = True
             else:
                 self.percentage = 0
@@ -139,7 +136,17 @@ class Fan(ToggleXParser, fan.FanEntity):
         # Temporary state re-query until we understand what's up with #694
         await self.handler_ns.async_get(self.index)
         if self.handler_togglex:
-            await self.handler_togglex.async_get(self.index)
+            # Query all channels
+            await self.handler_togglex.async_get()
+
+
+class Fan_Config(NumberParser):
+
+    _INIT_key_value = NumberParser.SimpleKeyValue(mc.KEY_MAXSPEED)
+
+    _attr_native_max_value = 4
+    _attr_native_min_value = 3
+    _attr_native_step = 1
 
 
 async_setup_entry = Fan.platform_setup_entry

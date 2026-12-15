@@ -93,6 +93,13 @@ class Fan(mt.ChannelPayload):
     maxSpeed: int
 
 
+class Fan_Config(mt.ChannelPayload):
+    """Appliance.Control.Fan.Config channel payload.
+    Configures maxSpeed (either 3 or 4) for the Fan device."""
+
+    maxSpeed: int  # Allowed values: [3, 4]
+
+
 class Light(mt.ChannelPayload):
     """Appliance.Control.Light channel payload."""
 

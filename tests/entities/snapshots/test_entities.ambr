@@ -8435,6 +8435,19 @@
       'supported_features': None,
       'unique_id': '01234567890123456789012345678918_1_appliance_config_calibration__minimum',
     }),
+    '2_appliance_control_fan_config__maxSpeed': dict({
+      'class': <class 'custom_components.meross_lan.fan.Fan_Config'>,
+      'device_class': None,
+      'device_scale': 1,
+      'index': SimpleIndexValue({
+        'channel': 2,
+      }),
+      'key_value': ('maxSpeed',),
+      'native_unit_of_measurement': None,
+      'ns': Namespace(Appliance.Control.Fan.Config, key=config, index=channel),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678918_2_appliance_control_fan_config__maxSpeed',
+    }),
     'appliance_system_debug__cloud_linkStatus': dict({
       'class': <class 'custom_components.meross_lan.devices.system_debug.SystemDebugCloudConnection'>,
       'device_class': <BinarySensorDeviceClass.CONNECTIVITY: 'connectivity'>,

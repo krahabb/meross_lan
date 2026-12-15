@@ -1044,7 +1044,7 @@ Appliance_Control_Fan_BtnConfig = ns(
     "Appliance.Control.Fan.BtnConfig", mc.KEY_CONFIG, -1, GS_LIS_C, PSQ, C_CFG
 )
 Appliance_Control_Fan_Config = ns(
-    "Appliance.Control.Fan.Config", mc.KEY_CONFIG, -1, GS_LIS_C, PSQ, C_CFG
+    "Appliance.Control.Fan.Config", mc.KEY_CONFIG, 43, GS_LIS_C, PSQ, C_CFG
 )
 Appliance_Control_FilterMaintenance = ns(
     "Appliance.Control.FilterMaintenance",
