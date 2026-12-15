@@ -372,6 +372,9 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         # ToggleX need to be created before any other possible 'conflicting' ns
         # like .Light or .Fan
         mn.Appliance_Control_ToggleX: NamespaceHandler.Factory(".switch.ToggleX"),
+        mn.Appliance_Config_Calibration: NamespaceHandler.Factory(
+            ".devices.misc.ConfigCalibration"
+        ),
         mn.Appliance_Config_DeviceCfg: NamespaceHandler.Factory(
             ".devices.misc.DeviceCfgParser"
         ),

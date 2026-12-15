@@ -24,6 +24,22 @@ if TYPE_CHECKING:
     from .thermostat.mts200 import Mts200Climate
 
 
+class ConfigCalibration(MappingParser):
+
+    __DEFAULT_DEF = NumberParser.DEF(
+        native_min_value=1,
+        native_max_value=100,
+        native_step=1,
+        native_unit_of_measurement=mlc.hac.PERCENTAGE,
+    )
+
+    _INIT_parser_defs = {
+        mc.KEY_MINIMUM: __DEFAULT_DEF,
+        mc.KEY_MAXMUM: __DEFAULT_DEF,
+        mc.KEY_LIGHTUP: __DEFAULT_DEF,
+    }
+
+
 class ConfigOverTemp(MappingParser):
 
     _INIT_parser_defs = {

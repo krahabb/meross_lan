@@ -6,6 +6,15 @@ from . import NotRequired, TypedDict
 from .. import types as mt
 
 
+class Calibration(mt.ChannelPayload):
+    """Appliance.Config.Calibration: dimming configuration (mfc100 and likely mss5XX)
+    This is useful to avoid the dimming deadband at low duty-cycles."""
+
+    minimum: int  # minimum dimming level ? (unconfirmed)
+    maxmum: int  # maximum dimming level ? (unconfirmed)
+    lightUp: int  # initial/final luminance used while turning on/off transition
+
+
 class calibrateCfg(TypedDict):
     """Appliance.Config.DeviceCfg subpayload appearing on ms130."""
 

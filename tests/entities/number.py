@@ -3,7 +3,6 @@ from homeassistant.components import number as haec
 from custom_components.meross_lan.devices import (
     garagedoor as gd,
     ms600,
-    rollershutter as rs,
 )
 from custom_components.meross_lan.devices.hub import ms
 from custom_components.meross_lan.devices.hub.mts import mn_h, mts100
@@ -54,6 +53,7 @@ class EntityTest(EntityComponentTest):
         },
     }
     NAMESPACES_ENTITIES = {
+        mn.Appliance_Config_Calibration: [NumberParser] * 3,
         mn.Appliance_Config_Alarm: [NumberParser],
         mn.Appliance_GarageDoor_Config: [
             gd.GarageConfigNumber,
@@ -64,7 +64,7 @@ class EntityTest(EntityComponentTest):
             gd.GarageConfigNumber,
             gd.GarageConfigNumber,
         ],
-        mn.Appliance_RollerShutter_Config: [rs.NumberParser] * 2,
+        mn.Appliance_RollerShutter_Config: [NumberParser] * 2,
         mn.Appliance_Control_Presence_Config: [
             ms600.NumberParser,  # nobodytime
             ms600.NumberParser,  # distance

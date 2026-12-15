@@ -271,6 +271,10 @@ KEY_URL = "url"
 KEY_MD5 = "md5"
 KEY_MCU = "mcu"
 KEY_LEDMODE = "LedMode"
+# Appliance.Config.Calibration keys
+KEY_MINIMUM = "minimum"
+KEY_MAXMUM = "maxmum"
+KEY_LIGHTUP = "lightUp"
 # Appliance.Config.DeviceCfg keys
 KEY_CALIBRATECFG = "calibrateCfg"
 KEY_TIMECFG = "timeCfg"

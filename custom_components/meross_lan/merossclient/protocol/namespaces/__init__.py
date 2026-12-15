@@ -952,6 +952,9 @@ EXP: "ns.Args" = {"grammar": Grammar.EXPERIMENTAL}
 Appliance_Config_Alarm = ns(
     "Appliance.Config.Alarm", mc.KEY_CONFIG, 44, GS_LI_SUB, PSQ, C_CFG
 )
+Appliance_Config_Calibration = ns(
+    "Appliance.Config.Calibration", mc.KEY_CALIBRATION, 70, G_E, S_DI, IDX_C, C_CFG
+)
 Appliance_Config_DeviceCfg = ns(
     "Appliance.Config.DeviceCfg", mc.KEY_CONFIG, 100, GSP_LIS_SUB, C_CFG
 )
