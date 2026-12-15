@@ -210,15 +210,13 @@ class ConsumptionXMixin(Emulator if TYPE_CHECKING else object):
         # kind of Bind message..we're just interested in validating
         # the server code in meross_lan (it doesn't really check this
         # payload)
-        self.mqtt_publish_push(
+        self.mqtt_publish_push_ns(
             mn.Appliance_Control_ConsumptionConfig,
             {
-                mn.Appliance_Control_ConsumptionConfig.key: {
-                    "voltageRatio": 188,
-                    "electricityRatio": 102,
-                    "maxElectricityCurrent": 11000,
-                    "powerRatio": 0,
-                }
+                "voltageRatio": 188,
+                "electricityRatio": 102,
+                "maxElectricityCurrent": 11000,
+                "powerRatio": 0,
             },
         )
 

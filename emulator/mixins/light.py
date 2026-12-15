@@ -61,9 +61,7 @@ class LightMixin(Emulator if TYPE_CHECKING else object):
         update_dict_strict(light_state, light_request)
         if self.mqtt_connected:
             # publish even if it didn't change..not harming anyway
-            self.mqtt_publish_push(
-                mn.Appliance_Control_Light, {mc.KEY_LIGHT: light_state}
-            )
+            self.mqtt_publish_push_ns(mn.Appliance_Control_Light, light_state)
 
         # generally speaking set_light always turns on, unless the payload carries onoff = 0 and
         # the device is not using togglex
@@ -74,9 +72,8 @@ class LightMixin(Emulator if TYPE_CHECKING else object):
                 if p_digest_togglex[mc.KEY_ONOFF] != onoff:
                     p_digest_togglex[mc.KEY_ONOFF] = onoff
                     if self.mqtt_connected:
-                        self.mqtt_publish_push(
-                            mn.Appliance_Control_ToggleX,
-                            {mn.Appliance_Control_ToggleX.key: p_digest_togglex},
+                        self.mqtt_publish_push_ns(
+                            mn.Appliance_Control_ToggleX, p_digest_togglex
                         )
 
             if mc.KEY_ONOFF in light_state:
@@ -131,6 +128,6 @@ class LightMixin(Emulator if TYPE_CHECKING else object):
                 p_light[mc.KEY_CAPACITY] | mc.LIGHT_CAPACITY_EFFECT
             )
         if self.mqtt_connected and (p_light != p_light_saved):
-            self.mqtt_publish_push(mn.Appliance_Control_Light, {mc.KEY_LIGHT: p_light})
+            self.mqtt_publish_push_ns(mn.Appliance_Control_Light, p_light)
 
         return mc.METHOD_SETACK, {}

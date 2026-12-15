@@ -38,6 +38,7 @@ if TYPE_CHECKING:
 
     from custom_components.meross_lan.merossclient.protocol import types as mt
     from custom_components.meross_lan.merossclient.protocol.types import (
+        JsonType,
         MerossHeaderType,
         MerossPayloadType,
     )
@@ -740,17 +741,13 @@ class Emulator:
         return mc.METHOD_SETACK, {}
 
     def _SETACK_Appliance_Control_Bind(self, header, payload, /):
-        self.mqtt_publish_push(
+        self.mqtt_publish_push_ns(
             mn.Appliance_System_Report,
-            {
-                mn.Appliance_System_Report.key: [
-                    {mc.KEY_TYPE: 1, mc.KEY_VALUE: 0, mc.KEY_TIMESTAMP: self.epoch}
-                ]
-            },
+            [{mc.KEY_TYPE: 1, mc.KEY_VALUE: 0, mc.KEY_TIMESTAMP: self.epoch}],
         )
-        self.mqtt_publish_push(
+        self.mqtt_publish_push_ns(
             mn.Appliance_System_Time,
-            {mn.Appliance_System_Time.key: self.descriptor.time},
+            self.descriptor.time,
         )
         return None, None
 
@@ -865,6 +862,7 @@ class Emulator:
         """updates the current state (stored in namespace key) eventually creating a default.
         Useful when sanitizing mixin state during init should the trace miss some well-known namespaces info
         """
+        assert ns in self.descriptor.ability, "{ns} not present in abilities"
         try:
             p_namespace = self.namespaces[ns]
         except KeyError:
@@ -899,7 +897,7 @@ class Emulator:
 
         return p_namespace
 
-    def mqtt_publish_push(self, namespace: str, payload: dict):
+    def mqtt_publish_push(self, namespace: str, payload: "MerossPayloadType"):
         """
         Used to async (PUSH) state changes to MQTT: the execution is actually delayed so
         that any current message parsing/reply completes before publishing this.
@@ -916,6 +914,10 @@ class Emulator:
         ).json
         self._log_message("TX(MQTT)", message)
         mqtt_client.publish(mqtt_client.topic_publish, message)
+
+    def mqtt_publish_push_ns(self, ns: mn.Namespace, payload: JsonType):
+        """Little helper to make mqtt_publish invocation less boilerplated."""
+        self.mqtt_publish_push(ns, {ns.key: payload})
 
     async def _async_mqtt_setup(self):
         self.mqtt_client = mqtt_client = MQTTDeviceClient(

@@ -293,7 +293,7 @@ class ThermostatMixin(Emulator if TYPE_CHECKING else object):
                         except KeyError:
                             pass
                     if _changed and ns.has_psh and self.mqtt_connected:
-                        self.mqtt_publish_push(namespace, {ns_key: [p_channel_state]})
+                        self.mqtt_publish_push_ns(ns, [p_channel_state])
 
                 return mc.METHOD_SETACK, {}
             case _:
@@ -468,4 +468,4 @@ class ThermostatMixin(Emulator if TYPE_CHECKING else object):
             self.p_mode[mc.KEY_CURRENTTEMP] = _current_temp
             self.update_state_func()
             if self.mqtt_connected:
-                self.mqtt_publish_push(self.mode_ns, {self.mode_ns.key: [self.p_mode]})
+                self.mqtt_publish_push_ns(self.mode_ns, [self.p_mode])
