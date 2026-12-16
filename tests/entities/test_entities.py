@@ -4,6 +4,9 @@ from typing import TYPE_CHECKING
 from homeassistant import const as hac
 import pytest
 
+from custom_components.meross_lan.devices.garagedoor import (
+    GarageSignalValidBinarySensor,
+)
 from custom_components.meross_lan.merossclient.protocol import (
     const as mc,
     namespaces as mn,
@@ -155,26 +158,30 @@ async def test_entities(
                     if type(sub_digest) is list:
                         for _ in sub_digest:
                             _add_func(entity_types)
-                    else:
-                        # this is somewhat specific for "light" digest key
-                        # which doesn't carry a list but just a single channel
-                        # dict struct
-                        _add_func(entity_types)
-                else:  # digest carries a 2nd level
-                    assert type(entity_types) is dict
-                    assert type(sub_digest) is dict
-                    for sub_digest_key, sub_entity_types in entity_types.items():
-                        if sub_digest_key in sub_digest:
-                            for channel_digest in sub_digest[sub_digest_key]:
-                                _add_func(sub_entity_types)
+                    else:  # digest carries a 2nd level
+                        assert type(entity_types) is dict
+                        assert type(sub_digest) is dict
+                        for sub_digest_key, sub_entity_types in entity_types.items():
+                            if sub_digest_key in sub_digest:
+                                for channel_digest in sub_digest[sub_digest_key]:
+                                    _add_func(sub_entity_types)
 
-        _ns_channels = len(descriptor.channels) or 1
-        for ns in (_ns for _ns in NAMESPACES_ENTITIES if _ns in ability):
-            _add_func(
-                NAMESPACES_ENTITIES[ns] * _ns_channels
-                if ns.index_type is mn.IndexType.channel
-                else NAMESPACES_ENTITIES[ns]
-            )
+            if descriptor.type.startswith(mc.TYPE_MSG150) and (
+                mc.KEY_GARAGEDOOR in digest
+            ):
+                garage_channels = digest[mc.KEY_GARAGEDOOR]
+                channel_count = (
+                    len(garage_channels) if type(garage_channels) is list else 1
+                )
+                expected.extend([GarageSignalValidBinarySensor] * channel_count)
+
+            _ns_channels = len(descriptor.channels) or 1
+            for ns in (_ns for _ns in NAMESPACES_ENTITIES if _ns in ability):
+                _add_func(
+                    NAMESPACES_ENTITIES[ns] * _ns_channels
+                    if ns.index_type is mn.IndexType.channel
+                    else NAMESPACES_ENTITIES[ns]
+                )
 
         if ishub:
             subdevice_ids = set()
