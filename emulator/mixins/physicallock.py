@@ -16,10 +16,13 @@ class PhysicalLockMixin(Emulator if TYPE_CHECKING else object):
 
     def _scheduler(self):
         super()._scheduler()
-        p_payload = self.namespaces[mn.Appliance_Control_PhysicalLock]
-        if 0 == randint(0, 10):
-            p_payload_channel = p_payload[mc.KEY_LOCK][0]
-            onoff = p_payload_channel[mc.KEY_ONOFF]
-            p_payload_channel[mc.KEY_ONOFF] = 1 - onoff
-            if self.mqtt_connected:
-                self.mqtt_publish_push(mn.Appliance_Control_PhysicalLock, p_payload)
+        ns = mn.Appliance_Control_PhysicalLock
+        for p_state in self.namespaces[ns][ns.key]:
+            if randint(0, 10) == 0:
+                self.update_namespace_state(
+                    ns,
+                    {
+                        mc.KEY_CHANNEL: p_state[mc.KEY_CHANNEL],
+                        mc.KEY_ONOFF: 1 - p_state[mc.KEY_ONOFF],
+                    },
+                )

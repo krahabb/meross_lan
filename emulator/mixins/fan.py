@@ -53,16 +53,18 @@ class FanMixin(Emulator if TYPE_CHECKING else object):
 
     def _scheduler(self):
         super()._scheduler()
-        ns_name = mn.Appliance_Control_FilterMaintenance
-        if ns_name in self.descriptor.ability:
-            if lifedec := randint(0, 1):
-                p_payload = self.namespaces[ns_name]
-                p_payload_channel = p_payload[mc.KEY_FILTER][0]
-                life = p_payload_channel[mc.KEY_LIFE]
-                p_payload_channel[mc.KEY_LIFE] = life - lifedec
-                p_payload_channel[mc.KEY_LMTIME] = self.epoch
-                if self.mqtt_connected:
-                    self.mqtt_publish_push(ns_name, p_payload)
+        ns = mn.Appliance_Control_FilterMaintenance
+        if ns in self.descriptor.ability:
+            for p_state in self.namespaces[ns][ns.key]:
+                if randint(0, 10) == 0:
+                    self.update_namespace_state(
+                        ns,
+                        {
+                            mc.KEY_CHANNEL: p_state[mc.KEY_CHANNEL],
+                            mc.KEY_LIFE: p_state[mc.KEY_LIFE] - 1,
+                            mc.KEY_LMTIME: self.epoch,
+                        },
+                    )
 
     def _togglex_state_callback(
         self,
