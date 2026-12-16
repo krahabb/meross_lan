@@ -1083,7 +1083,10 @@ Appliance_Control_McuUpgrade = ns("Appliance.Control.McuUpgrade", mc.KEY_, -1)
 Appliance_Control_Multiple = ns("Appliance.Control.Multiple", mc.KEY_MULTIPLE, -1, S_D)
 Appliance_Control_OverTemp = ns("Appliance.Control.OverTemp", mc.KEY_OVERTEMP, -1, PSH)
 Appliance_Control_PhysicalLock = ns(
-    "Appliance.Control.PhysicalLock", mc.KEY_LOCK, 35, GS_LIS_C, PSQ, C_CFG
+    "Appliance.Control.PhysicalLock", mc.KEY_LOCK, 35, GSPQ_LIS_C, C_CFG
+)
+Appliance_Control_PowerRetention = ns(
+    "Appliance.Control.PowerRetention", mc.KEY_POWERRETENTION, 35, GSPQ_LIS_C, C_CFG
 )
 Appliance_Control_Presence_Config = ns(
     "Appliance.Control.Presence.Config", mc.KEY_CONFIG, 260, GS_LIS_C, C_CFG

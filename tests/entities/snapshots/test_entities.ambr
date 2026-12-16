@@ -8385,6 +8385,17 @@
 # ---
 # name: test_entities[01234567890123456789012345678918]
   dict({
+    '0_appliance_control_powerretention__state': dict({
+      'class': <class 'custom_components.meross_lan.fan.PowerRetention'>,
+      'device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
+      'index': SimpleIndexValue({
+        'channel': 0,
+      }),
+      'key_value': ('state',),
+      'ns': Namespace(Appliance.Control.PowerRetention, key=powerRetention, index=channel),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678918_0_appliance_control_powerretention__state',
+    }),
     '0_appliance_control_togglex__onoff': dict({
       'class': <class 'custom_components.meross_lan.switch.ToggleX'>,
       'device_class': <SwitchDeviceClass.OUTLET: 'outlet'>,

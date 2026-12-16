@@ -424,6 +424,9 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         mn.Appliance_Control_PhysicalLock: NamespaceHandler.Factory(
             ".switch.PhysicalLockSwitch"
         ),
+        mn.Appliance_Control_PowerRetention: NamespaceHandler.Factory(
+            ".fan.PowerRetention"
+        ),
         mn.Appliance_Control_Presence_Config: NamespaceHandler.Factory(
             ".devices.ms600.PresenceConfigParser"
         ),

@@ -1,6 +1,6 @@
 from homeassistant.components import switch as haec
 
-from custom_components.meross_lan import switch
+from custom_components.meross_lan import fan, switch
 from custom_components.meross_lan.devices import (
     garagedoor as gd,
     rollershutter as rs,
@@ -32,6 +32,7 @@ class EntityTest(ToggleEntityComponentTest):
         mn.Appliance_Config_Alarm: [switch.SwitchParser],
         mn.Appliance_Config_OverTemp: [switch.SwitchParser],
         mn.Appliance_Control_PhysicalLock: [switch.PhysicalLockSwitch],
+        mn.Appliance_Control_PowerRetention: [fan.PowerRetention],
         mn_t.Appliance_Control_Thermostat_ModeC: [
             switch.EmulatedSwitch,  # fan_hold_enable
         ],

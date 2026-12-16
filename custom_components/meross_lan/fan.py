@@ -5,6 +5,7 @@ from homeassistant.components import fan
 from .helpers.entity import ToggleXParser
 from .merossclient.protocol import const as mc
 from .number import NumberParser
+from .switch import SwitchParser
 
 if TYPE_CHECKING:
     from typing import Final
@@ -147,6 +148,22 @@ class Fan_Config(NumberParser):
     _attr_native_max_value = 4
     _attr_native_min_value = 3
     _attr_native_step = 1
+
+    _attr_name = "Speed count"  # TODO: move to strings.json
+
+
+class PowerRetention(SwitchParser):
+    """Power retention setting carried in Appliance.Control.PowerRetention.
+    This is actually only ever seen on mfc100."""
+
+    HANDLER_CHANNELS = (0,)
+
+    _INIT_key_value = NumberParser.SimpleKeyValue(mc.KEY_STATE)
+
+    _INIT_value_on = 1
+    _INIT_value_off = 2
+
+    _attr_name = "Power loss restore"  # TODO: move to strings.json
 
 
 async_setup_entry = Fan.platform_setup_entry

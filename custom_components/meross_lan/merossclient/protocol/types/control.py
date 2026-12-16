@@ -129,6 +129,12 @@ class Light_Effect(mt.IdPayload):
     member: list[Light_Effect_Member]
 
 
+class PowerRetention(mt.ChannelPayload):
+    """Appliance.Control.PowerRetention channel payload."""
+
+    state: int  # 1: restore after power loss - 2: keep off after power restore
+
+
 class Spray(mt.ChannelPayload):
     """Appliance.Control.Spray channel payload."""
 
