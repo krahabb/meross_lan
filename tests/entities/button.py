@@ -23,7 +23,7 @@ class EntityTest(EntityComponentTest):
     }
 
     HUB_SUBDEVICES_ENTITIES = {
-        mc.KEY_SMOKEALARM: [Button, Button],  # mute, test
+        mc.KEY_SMOKEALARM: {None: [Button, Button]},  # mute, test
     }
 
     async def async_test_enabled_callback(self, entity: Button):

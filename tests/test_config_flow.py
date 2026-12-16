@@ -421,7 +421,7 @@ async def test_dhcp_renewal_config_flow(request, hass: "HomeAssistant", aioclien
             assert result["type"] == FlowResultType.ABORT  # type: ignore
             assert result["reason"] == "already_configured"  # type: ignore
             # also check the device host got updated with new address
-            await hass.async_block_till_done()
+            device = await device_context.async_assert_reloaded(device)
             assert device.host == DHCP_GOOD_HOST, "device host was not updated"
 
         # here we build a different (device uuid) device instance
@@ -451,7 +451,7 @@ async def test_dhcp_renewal_config_flow(request, hass: "HomeAssistant", aioclien
             assert result["type"] == FlowResultType.ABORT  # type: ignore
             assert result["reason"] == "already_configured"  # type: ignore
             # also check the device host got updated with MOCK_DEVICE_IP
-            await hass.async_block_till_done()
+            await device_context.async_assert_not_reloaded(device)
             assert device.host == DHCP_GOOD_HOST, "device host was wrongly updated"
             device_context.assert_logs(
                 1,
@@ -512,9 +512,9 @@ async def test_dhcp_renewal_retry_config_flow(
             data=DhcpServiceInfo(DHCP_DEAD_HOST, "", fmt_macaddress(device_macaddress)),
         )
         assert result["type"] == FlowResultType.ABORT  # type: ignore
-        await hass.async_block_till_done()
-        assert attempts == len(ConfigFlow.DHCP_VERIFY_RETRY_DELAYS)
+        await device_context.async_assert_not_reloaded(device)
         assert device.host == original_host, "device host was wrongly updated"
+        assert attempts == len(ConfigFlow.DHCP_VERIFY_RETRY_DELAYS)
 
         # answering on the third attempt: the entry follows the device
         DHCP_GOOD_HOST = "88.88.88.88"
@@ -532,9 +532,9 @@ async def test_dhcp_renewal_retry_config_flow(
             )
             assert result["type"] == FlowResultType.ABORT  # type: ignore
             assert result["reason"] == "already_configured"  # type: ignore
-            await hass.async_block_till_done()
-            assert attempts == 3
+            device = await device_context.async_assert_reloaded(device)
             assert device.host == DHCP_GOOD_HOST, "device host was not updated"
+            assert attempts == 3
 
 
 async def test_device_options_flow(request, hass: "HomeAssistant"):
@@ -547,11 +547,11 @@ async def test_device_options_flow(request, hass: "HomeAssistant"):
     """
     async with helpers.DeviceContext(
         request, hass, mc.TYPE_MTS200, auto_poll=True
-    ) as context:
-        device = context.device
+    ) as device_context:
+        device = device_context.device
 
         options_flow = hass.config_entries.options
-        result = await options_flow.async_init(context.config_entry_id)
+        result = await options_flow.async_init(device_context.config_entry_id)
         result = await helpers.async_assert_flow_menu_to_step(
             options_flow, result, "menu", "device"
         )
@@ -559,7 +559,8 @@ async def test_device_options_flow(request, hass: "HomeAssistant"):
             mlc.CONF_HOST: device.host,
             mlc.CONF_KEY: "wrongkey",
             mlc.CONF_PROTOCOL: Transport.HTTP.value,
-            mlc.CONF_POLLING_PERIOD: mlc.CONF_POLLING_PERIOD_DEFAULT,
+            mlc.CONF_POLLING_PERIOD: device.polling_period
+            + 1,  # force a change to trigger the entry update
         }
         result = await options_flow.async_configure(
             result["flow_id"], user_input=user_input
@@ -572,16 +573,17 @@ async def test_device_options_flow(request, hass: "HomeAssistant"):
             result["flow_id"], user_input=user_input
         )
         assert result.get("type") == FlowResultType.CREATE_ENTRY
+        await device_context.async_assert_reloaded(device)
 
 
 async def test_device_unbind_options_flow(request, hass: "HomeAssistant"):
 
     async with helpers.DeviceContext(
         request, hass, mc.TYPE_MTS200, auto_poll=True
-    ) as context:
+    ) as device_context:
 
         options_flow = hass.config_entries.options
-        result = await options_flow.async_init(context.config_entry_id)
+        result = await options_flow.async_init(device_context.config_entry_id)
         result = await helpers.async_assert_flow_menu_to_step(
             options_flow, result, "menu", "unbind"
         )

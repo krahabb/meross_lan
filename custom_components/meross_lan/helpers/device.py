@@ -4,7 +4,7 @@ from json import JSONDecodeError
 from typing import TYPE_CHECKING, override
 
 from homeassistant.helpers import device_registry as dr
-from homeassistant.util import dt as dt_util
+from homeassistant.util import dt as dt_util, slugify
 
 from .. import const as mlc
 from ..button import PersistentButton
@@ -17,7 +17,7 @@ from ..merossclient import (
 from ..merossclient.client import AbstractClient, Direction, Transport
 from ..merossclient.client.http import HttpClient
 from ..merossclient.device.handler import NamespaceHandler
-from ..merossclient.exceptions import MerossError
+from ..merossclient.exceptions import MerossError, MerossTransportError
 from ..merossclient.obfuscate import OBFUSCATE_DICT
 from ..merossclient.protocol import const as mc, namespaces as mn
 from ..merossclient.protocol.message import MerossMessage, MerossResponse
@@ -67,7 +67,7 @@ class BaseDevice(device.PhysicalDevice):
         device_entry: dr.DeviceEntry
         device_info: dr.DeviceInfo
         entities_iterable: Iterable[Entity]
-        update_firmware: UpdateEntity
+        update_firmware: UpdateEntity | None
 
         class Args(device.PhysicalDevice.Args):
             pass
@@ -76,13 +76,13 @@ class BaseDevice(device.PhysicalDevice):
             self, id, parent: ConfigEntryManager, /, **kwargs: Unpack[Args]
         ): ...
 
+    _AUTO_INIT = ("update_firmware",)
+    _AUTO_DESTROY = _AUTO_INIT
     _SLOTS = (
         "device_registry",
         "device_entry",
         "device_info",
-        "update_firmware",
     )
-    _AUTO_DESTROY = ("update_firmware",)
 
     @property
     @override
@@ -158,6 +158,9 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                 # so it could rightly respond here. This shouldnt happen over MQTT
                 # since the device.id is being taken care of by the routing mechanism
                 if self.device.id != response.uuid:
+                    # TODO: clarify the log explaining about ip stealing due to DHCP or so..
+                    # also, we could try automatically fix this by inspecting configured devices and fixing
+                    # configuration or issue a repair..
                     self.device._process_uuid_mismatch(response.uuid, None)
                     raise MerossError(
                         f"Device UUID mismatch over HTTP (expected:{self.device.id} got:{response.uuid})"
@@ -167,16 +170,23 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                 # this could happen when the response carries a truncated payload
                 # and might be due to an 'hard' limit in the capacity of the
                 # device http output buffer (when the response is too long)
-                self.log_exception(
-                    self.WARNING,
-                    jsonerror,
-                    "response (message might be truncated)",
-                )
+                namespace = self.last_tx_message.namespace  # type: ignore
                 response_text = jsonerror.doc
+                if self.isEnabledFor(self.DEBUG):
+                    self.log(
+                        self.DEBUG,
+                        "JSONDecodeError (at %s) in reply to %s (rawmessage:%s)",
+                        jsonerror.pos,
+                        namespace,
+                        response_text,  # BEWARE: there's no easy way to obfuscate this
+                    )
+                else:
+                    self.log(
+                        self.WARNING,
+                        "Incomplete reply to %s: trying to recover...",
+                        namespace,
+                    )
                 response_text_len_safe = int(len(response_text) * 0.9)
-                if jsonerror.pos < response_text_len_safe:
-                    # if the error is too early in the payload...
-                    raise
                 # the error happened because of truncated json payload
                 device = self.device
                 device.device_response_size_max = response_text_len_safe
@@ -190,20 +200,25 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                 )
                 # try to recover the message by truncating the payload
                 # with various heuristics
-                namespace = self.last_tx_message.namespace  # type: ignore
-                if not type(namespace) is mn.Namespace:
+
+                if type(namespace) is not mn.Namespace:
                     namespace = mn.NAMESPACES[namespace]
                 match namespace:
                     case mn.Appliance_Control_Multiple:
                         list_break_matcher = '},{"header":'
                     case _:
-                        if not namespace.index_type:
-                            raise
-                        list_break_matcher = f'}},{{"{namespace.index_type.key[0]}":'
+                        if namespace.index_type:
+                            list_break_matcher = (
+                                f'}},{{"{namespace.index_type.key[0]}":'
+                            )
+                        else:
+                            list_break_matcher = "}},{{"
 
                 trunc_pos = response_text.rfind(list_break_matcher)
                 if trunc_pos == -1:
-                    raise
+                    raise MerossTransportError(
+                        self, request=self.last_tx_message
+                    ) from jsonerror
                 response_text = response_text[0:trunc_pos] + "}]}}"
                 return self.on_rx_raw(response_text.encode())
 
@@ -279,7 +294,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         False,
         {
             "config": NamespaceHandler.POLLING_CONFIG_NONE,
-            "handler": lambda message: None,
+            "handler": NamespaceHandler._handle_void,
         },
     )
     """NamespaceHandler that does 'nothing' i.e. no polling, no parsing, i.e. no mechanics or so, completely ignored.
@@ -568,15 +583,6 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                 "the configuration by hitting 'Configure' "
                 "in the integration configuration page"
             )
-        ConfigEntryManager.__init__(
-            self,
-            device_id,
-            api,
-            config_entry,
-            # configure AbstractClient
-            key=config_entry.data.get(mlc.CONF_KEY) or "",  # type: ignore[argument]
-            descriptor=descriptor,  # type: ignore[argument],
-        )
         self.device_registry = api.device_registry
         self.device_entry = api.device_registry.async_get_or_create(
             config_entry_id=config_entry.entry_id,
@@ -605,7 +611,15 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         self.device_timedelta_log_epoch = 0
         self.device_timedelta_config_epoch = 0
         self.profile = None
-        self.update_firmware = UpdateEntity(self, self)
+        ConfigEntryManager.__init__(
+            self,
+            device_id,
+            api,
+            config_entry,
+            # configure AbstractClient
+            key=config_entry.data.get(mlc.CONF_KEY) or "",  # type: ignore[argument]
+            descriptor=descriptor,  # type: ignore[argument],
+        )
         self.sensor_protocol = ProtocolSensor(None, self)
         PersistentButton(
             None,
@@ -630,17 +644,16 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         # or after a config change. Here we'll register mqtt bindings,
         # fix transports according to the current configuration and profile
         # linking, and finally (re)start polling.
-        try:
-            profile = self.parent.profiles[self.descriptor.userId]
-            if profile and (profile.key != self.key):
-                profile = self.parent
-        except KeyError:
-            profile = self.parent
+        api = self.parent
+        # the logic here is to get a registered (Meross) profile if a match occurs
+        # eventually resolving to None if not loaded (yet). For any other unmatching userId
+        # we're fragilistically defaulting to our ComponentApi (linking to HA MQTT)
+        profile = api.profiles.get(self.descriptor.userId, api)
         if self.profile != profile:
+            if self.profile:
+                self.profile.unlink(self)
             if profile:
                 profile.link(self)
-            elif self.profile:
-                self.profile.unlink(self)
         self.check_protocol()
         self.polling_start()
 
@@ -663,7 +676,6 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         common properties caches, read from ConfigEntry on __init__ or when a configentry updates
         """
         config = self.config
-        # map CONF_PROTOCOL value to a const symbol in order to use 'is' in Device code checks
         self.configured_transport = Transport.from_str(config.get(mlc.CONF_PROTOCOL))
         self.polling_period = (
             config.get(mlc.CONF_POLLING_PERIOD) or mlc.CONF_POLLING_PERIOD_DEFAULT
@@ -755,6 +767,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                     self.config.get(mlc.CONF_HOST)
                     or (not self.mqtt)
                     or (self.mqtt.connection.is_cloud)
+                    or (not self.mqtt.connection.allow_publish)
                 ):
                     self.preferred_transport = Transport.HTTP
                 else:
@@ -763,26 +776,21 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                 self.preferred_transport = conf_transport
 
         if self.transport is not self.preferred_transport:
-            if self.is_connected:
-                try:
-                    self._switch_client(
-                        self._clients_connected[self.preferred_transport]
-                    )
-                except KeyError:
-                    # preferred transport not connected: leave current transport whatever
-                    pass
-            else:
-                try:
-                    self._switch_client(self._clients[self.preferred_transport])
-                except KeyError:
-                    self.log(
-                        self.WARNING,
-                        "Preferred transport {%s} not available, current transport is {%s}",
-                        self.preferred_transport,
-                        self.transport,
-                    )
+            try:
+                preferred_client = self.clients[self.preferred_transport]
+                if preferred_client.can_request:
+                    self._switch_client(preferred_client)
+            except KeyError:
+                self.log(
+                    self.WARNING,
+                    "Preferred transport {%s} not available, current transport is {%s}",
+                    self.preferred_transport,
+                    self.transport,
+                )
 
     # interface: ConfigEntryManager
+    display_name = BaseDevice.display_name
+
     @override
     async def async_setup_entry(
         self, hass: "HomeAssistant", config_entry: "ConfigEntry"
@@ -846,32 +854,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         return device_info
 
     # interface: ConfigEntryManager
-    async def entry_update_listener(
-        self, hass: "HomeAssistant", config_entry: "ConfigEntry"
-    ):
-        # TODO: remove hot-stage updating and always fully reload
-        # removing this feature overall will greatly simplify the whole code base
-        # and avoid possible re-entrance issues
-        ability_old = self.descriptor.ability
-        self.descriptor.update(config_entry.data[mc.KEY_PAYLOAD])
-        ability_new = self.descriptor.ability
-        if ability_old != ability_new:
-            # too hard to keep-up..reinit the device
-            ability_old = ability_old.keys()
-            ability_new = ability_new.keys()
-            self.log(
-                self.WARNING,
-                "Scheduled device configuration reload since the abilities changed (added:%s - removed:%s)",
-                str(ability_new - ability_old),
-                str(ability_old - ability_new),
-            )
-            self.schedule_reload()
-            return
-
-        await ConfigEntryManager.entry_update_listener(self, hass, config_entry)
-        self._update_config()
-        self.start()
-
+    @override
     async def async_create_diagnostic_entities(self, /):
         abilities = iter(self.descriptor.ability)
         try:
@@ -888,6 +871,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
 
         await ConfigEntryManager.async_create_diagnostic_entities(self)
 
+    @override
     async def async_destroy_diagnostic_entities(self, /):
         for nh in self.ns_handlers.values():
             if nh.handler == self._handle_diagnostic_handler:
@@ -922,7 +906,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
 
     @override
     def get_logger_name(self) -> str:
-        return f"{self.descriptor.type}_{self.loggable_device_id(self.id)}"
+        return slugify(self.display_name)
 
     @override
     def _trace_opened(self, epoch: float):
@@ -1063,8 +1047,8 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                 "cloud_profile": profile and profile.is_cloud_profile,
                 "mqtt_connection": bool(self.mqtt),
                 "mqtt_connected": self.mqtt and self.mqtt.connection.is_connected,
-                "mqtt_publish": self.mqtt and self.mqtt.connection.can_publish,
-                "mqtt_active": self.mqtt_active,
+                "mqtt_publish": self.mqtt and self.mqtt.connection.can_request,
+                "mqtt_active": self.mqtt and self.mqtt.is_connected,
             },
             "namespace_handlers": {
                 nh.id: {
@@ -1130,24 +1114,21 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             self.device_response_size_min = message_size
             if message_size > self.device_response_size_max:
                 self.device_response_size_max = message_size
-        transport = client.TRANSPORT
-        self.log_message(message, Direction.RX, transport, self.last_rx_epoch)
+        self.log_message(message, Direction.RX, client.TRANSPORT, self.last_rx_epoch)
         message.check()
-        if self.transport is not transport:
-            if (self.preferred_transport is transport) or (
-                len(self._clients_connected) == 1
-            ):
-                self._switch_client(client)
 
         # we'll use the device timestamp to 'align' our time to the device one
         # this is useful for metered plugs reporting timestamped energy consumption
         # and we want to 'translate' this timings in our (local) time.
         # We ignore delays below PARAM_TIMESTAMP_TOLERANCE since
         # we'll always be a bit late in processing
-        self.device_timestamp = message.header[mc.KEY_TIMESTAMP]
-        self.device_timedelta = (
-            9 * self.device_timedelta + (self.last_rx_epoch - self.device_timestamp)
-        ) / 10
+        # Messages carrying a 0 (i.e. invalid) timestamp are skipped: a single one would
+        # otherwise add ~10% of the current epoch to the device_timedelta average.
+        if device_timestamp := message.header.get(mc.KEY_TIMESTAMP):
+            self.device_timestamp = device_timestamp
+            self.device_timedelta = (
+                9 * self.device_timedelta + (self.last_rx_epoch - device_timestamp)
+            ) / 10
 
         if self.isEnabledFor(self.DEBUG):
             # it appears sometimes the devices
@@ -1255,27 +1236,6 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             self.sensor_protocol.set_available()
 
     # interface: self
-    def register_togglex_channel(self, entity: "ParserEntity", /):
-        """
-        Checks if entity has an associated ToggleX behavior and eventually
-        registers it
-        """
-        try:
-            for togglex_digest in self.descriptor.digest[mc.KEY_TOGGLEX]:
-                if togglex_digest[mc.KEY_CHANNEL] == entity.index.value:
-                    if not hasattr(entity, "_parse_togglex"):
-                        # This means we're not actually interested in parsing
-                        # but our framework would like to have a sink anyway
-                        # just to shut down diagnostic warnings or so
-                        entity._parse_togglex = lambda payload: None
-                    ns_handler = self.get_handler(mn.Appliance_Control_ToggleX)
-                    ns_handler.register_parser(entity)
-                    return ns_handler
-        except KeyError:
-            # no "togglex" in digest ?
-            pass
-        return None
-
     def schedule_entry_update(self, query_abilities: bool, /):
         """
         Schedule the ConfigEntry update (in 5 sec) due to self.descriptor changing.
@@ -1293,28 +1253,40 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         We generally update self.descriptor.all whenever we process NS_ALL
         while abilities are never updated in descriptor this way.
         When we need to flush the updated NS_ALL we also try refresh the NS_ABILITY
-        from the device so that the subsequent entry_update_listener has a chance
-        to detect if those changed too and eventually reload the device entry.
-        This is in order to detect 'abilities' changes even on the OptionFlow
-        execution which independently queries the device itself.
         """
-        with self.exception_warning("_async_entry_update"):
-            data = dict(self.config_entry.data)
-            data[mlc.CONF_TIMESTAMP] = self.time()  # force ConfigEntry update..
-            data[mlc.CONF_PAYLOAD][mc.KEY_ALL] = self.descriptor.all
-            if query_abilities:
-                # fw update or whatever might have modified the device abilities.
-                # we refresh the abilities list before saving the new config_entry
-                data[mlc.CONF_PAYLOAD][mc.KEY_ABILITY] = (
+        device_config = self.config.copy()
+        device_config[mlc.CONF_PAYLOAD][mc.KEY_ALL] = self.descriptor.all
+        if query_abilities:
+            try:
+                device_config[mlc.CONF_PAYLOAD][mc.KEY_ABILITY] = ability_new = (
                     await self.async_request(
                         *mn.Appliance_System_Ability.request_default
                     )
                 ).payload[mc.KEY_ABILITY]
-                # Our entry_update_listener will detect and trigger a reload if needed.
-            self.parent.config_entries.async_update_entry(self.config_entry, data=data)
-
-        # we also take the time to sync our tz to the device timezone
-        await self._async_init_zoneinfo()
+                query_abilities = self.descriptor.ability != ability_new
+            except Exception as e:
+                self.log_exception(
+                    self.WARNING,
+                    e,
+                    "_async_entry_update: failed to query abilities",
+                )
+                query_abilities = False
+        self.parent.config_entries.async_update_entry(
+            self.config_entry, data=device_config
+        )
+        if query_abilities:
+            # too hard to keep-up..reinit the device
+            ability_old = self.descriptor.ability.keys()
+            ability_new = ability_new.keys()
+            self.log(
+                self.WARNING,
+                "Scheduled device configuration reload since the abilities changed (added:%s - removed:%s)",
+                str(ability_new - ability_old),
+                str(ability_old - ability_new),
+            )
+            self.schedule_reload()
+        else:
+            await self._async_init_zoneinfo()
 
     async def async_handle_request_multiple(
         self, requests: "Iterable[MerossRequestType]"
@@ -1328,69 +1300,6 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         for message in response.payload[mc.KEY_MULTIPLE]:
             self._handle(MerossMessage(message))
         return response
-
-    def _handle(self, message: MerossMessage, /):
-        # This is almost superseeded by direct NamespaceHandler request/dispatching
-        # it is left mainly for unsolicited MQTT received messages (mainly PUSH but
-        # sometimes others) handling and for NS_MULTIPLE dispatching
-        method = message.method
-        if method == mc.METHOD_GETACK:
-            pass
-        elif method == mc.METHOD_SETACK:
-            # SETACK generally doesn't carry any state/info so it is
-            # no use parsing..moreover, our callbacks system is full
-            # in place so we have no need to further process
-            return
-        elif method == mc.METHOD_ERROR:
-            if message.payload.get(mc.KEY_ERROR) == mc.ERROR_INVALIDKEY:
-                self.log(
-                    self.WARNING,
-                    "Key error: the configured device key is wrong",
-                    timeout=14400,
-                )
-            else:
-                self.log(
-                    self.WARNING,
-                    "Protocol error: namespace:%s payload:%s",
-                    message.namespace,
-                    _payload=message.payload,
-                    timeout=14400,
-                )
-            return
-
-        try:
-            # We could use self.get_handler_by_name here but this is
-            # more 'smart' since we can eventually add a grammar (mn.Namespace)
-            # on the fly by inspecting the received message in case the ns is
-            # not yet normalized.
-            nh = self.ns_handlers[message.namespace]  # type: ignore
-        except KeyError:
-            # we don't have an handler in place and this is typically due to
-            # PUSHES of unknown/unmanaged namespaces
-            namespace = message.namespace
-            if not namespace:
-                # this weird error appears in an ns_multiple response missing
-                # the expected namespace key for "Appliance.Control.Runtime"
-                self.log(
-                    self.WARNING,
-                    "Protocol error: received empty namespace (message: %s)",
-                    _message=message,
-                    timeout=14400,
-                )
-                return
-            # here the namespace might be unknown to our definitions (mn.Namespace)
-            # so we try, in case, to build a new one with good presets
-            nh = self.build_handler(
-                mn.NAMESPACES.get(namespace)
-                or mn.Namespace.from_message(namespace, method, message.payload)
-            )
-
-        if method == mc.METHOD_PUSH:
-            # we're saving for diagnostic purposes so we have knowledge of
-            # which data the device pushes asynchronously
-            nh.last_rx_push = message.payload
-
-        nh.handle(message, False)
 
     def _handle_Appliance_Control_Upgrade(self, message: MerossMessage, /):
         try:
@@ -1408,7 +1317,8 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
 
     def _handle_Appliance_Mcu_Firmware(self, message: MerossMessage, /):
         self.descriptor.mcu = message.payload[mc.KEY_FIRMWARE]
-        self.update_firmware.flush_state()
+        if self.update_firmware:
+            self.update_firmware.flush_state()
 
     _handle_Appliance_Mcu_Hp110_Firmware = _handle_Appliance_Mcu_Firmware
 
@@ -1438,7 +1348,8 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             self.schedule_entry_update(True)
             if oldfirmware.get("version") != descr.fw_version:
                 self.update_device_registry(sw_version=descr.fw_version)
-                self.update_firmware.flush_state()
+                if self.update_firmware:
+                    self.update_firmware.flush_state()
             if not self.config.get(mlc.CONF_HOST):
                 self._update_host(descr.innerIp)
         elif oldtimezone != descr.timezone:
@@ -1550,7 +1461,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             # only apply the time-sync procedure when locally mqtt binded
             if (
                 (mqtt := self.mqtt)
-                and mqtt.connection.can_publish  # online and allow_publish
+                and mqtt.connection.can_request
                 and (not mqtt.connection.is_cloud)
                 and (mn.Appliance_System_Clock in self.descriptor.ability)
             ):
@@ -1583,7 +1494,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             # only apply the timezone rules check/fix procedure when locally mqtt binded
             if (
                 (mqtt := self.mqtt)
-                and mqtt.connection.can_publish  # online and allow_publish
+                and mqtt.connection.can_request
                 and (not mqtt.connection.is_cloud)
                 and (mn.Appliance_System_Time in self.descriptor.ability)
             ):
@@ -1745,8 +1656,11 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                                 device_entry.id, name=channel_name
                             )
             # check for firmware updates too
-            if latest_version := profile.get_latest_version(self.descriptor):
-                self.update_firmware.update_latest_version(latest_version)
+            if not self.update_firmware:
+                self.update_firmware = UpdateEntity(self, self)
+            self.update_firmware.update_latest_version(
+                profile.get_latest_version(self.descriptor)
+            )
 
         except Exception as e:
             self.log_exception(

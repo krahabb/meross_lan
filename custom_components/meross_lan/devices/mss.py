@@ -85,7 +85,7 @@ class ElectricitySensor(SensorParser.RestoreEntity, SensorParser):
             _entity_def(
                 self, entity_key=_key, ns=self.ns, key_value=SensorParser.KeyValue(_key)
             )
-            for _key, _entity_def in self.__class__.ENTITY_DEFS.items()
+            for _key, _entity_def in self.ENTITY_DEFS.items()
         ]
         self.sensor_power = self.sensors[0]
         # We enable the internal device time checks since the device could report

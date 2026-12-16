@@ -10,6 +10,12 @@ from typing import TYPE_CHECKING, final, overload, override
 from homeassistant.helpers import entity, restore_state
 from homeassistant.helpers.entity_platform import async_get_current_platform
 
+try:
+    # HA 2026.12+: 'Undefined' sentinel (UNDEFINED/UndefinedType deprecated, removal in 2027.12)
+    from homeassistant.helpers.typing import Undefined as UNDEFINED
+except ImportError:
+    from homeassistant.helpers.typing import UNDEFINED
+
 from .. import const as mlc
 from ..merossclient.device import handler
 from ..merossclient.logging import Loggable
@@ -168,7 +174,7 @@ class Entity(Loggable, entity.Entity if TYPE_CHECKING else object):
         # entity_key=f"{ns.slug}__{key_value}",
         # TODO: reconsider this 'polimorphic' initializer. The concept of 'sibling' initialization
         # was introduced in order to reduce the kwargs overhead but this looks messy
-        entity_key = kwargs.pop("entity_key", self.__class__._INIT_entity_key)
+        entity_key = kwargs.pop("entity_key", self._INIT_entity_key)
         if len(args) == 1:
             # assert entity_key
             sibling: "Entity.Sibling" = args[0]
@@ -223,7 +229,7 @@ class Entity(Loggable, entity.Entity if TYPE_CHECKING else object):
         # simple setting of HA core attributes if provided in kwargs
         # else fallback to HA core mechanics
         for _attr in tuple(
-            _attr for _attr in kwargs if _attr in self.__class__.HA_ENTITY_ATTRIBUTES
+            _attr for _attr in kwargs if _attr in self.HA_ENTITY_ATTRIBUTES
         ):
             setattr(self, _attr, kwargs.pop(_attr))
         super().__init__(id, parent, **kwargs)
@@ -249,14 +255,10 @@ class Entity(Loggable, entity.Entity if TYPE_CHECKING else object):
         # This way we could maybe get rid of entity_key
         return f"{self.parent.id}_{self.id}"
 
-    @override
-    def _name_internal(
-        self,
-        device_class_name: str | None,
-        platform_translations: dict[str, str],
-    ) -> str | entity.UndefinedType | None:
-        name = super()._name_internal(device_class_name, platform_translations)
-        if (name is entity.UNDEFINED) and (entity_key := self.entity_key):
+    @cached_property
+    def name(self):
+        name = entity.Entity.name.func(self)
+        if (name is UNDEFINED) and (entity_key := self.entity_key):
             entity_key_split = entity_key.split("_")
             if len(entity_key_split) > 2:
                 # For 'new style' entity_key(s) in the order of 'ns_slug__key_value' we want to use
@@ -343,9 +345,23 @@ class Entity(Loggable, entity.Entity if TYPE_CHECKING else object):
 
 
 class ParserEntity(handler.NamespaceParser, Entity):
-    """Base class for entities directly linked to a device and not to a namespace.
-    This is actually not used that much since most of the entities are linked to namespaces but it can be useful
-    for some 'general' entities like 'DeviceInfo' or so."""
+    """Base class for entities where the state is a function of a specific Namespace i.e. these entities
+    represent state from a device 'data point' (or more data points when the entity is more complex
+    than representing a single value).
+    Plain 'Entity' and their child classes (not mixed-in with any Parser-like descendant)
+    are generally used to implement entities where the state is not directly sourced
+    from a Namespace. For example the 'ProtocolSensor' or other utility features of meross_lan.
+    The main difference between ParserEntity and plain Entity is the behavior at device disconnection:
+    Since the value of the 'ParserEntity' is strictly dependant on data from the device, on disconnection
+    the entity is set as 'unavailable' and internal state is 'fully' cleaned.
+    For 'Entity' instead, availability could be conditional (some entities are always available even
+    if device disconnected) but also, the state is not being cleared since in general, these entities
+    carry a state which is not stored in the device (might be an 'EmulatedNumber') and we don't want to
+    loose it on disconnection.
+    On re-connection 'ParserEntity' is internally marked as available but the effective HA state machine
+    flushing is done only when the relevant payload is received/parsed. 'Entity' only implementation will
+    instead flush the current (old) state as soon as the device reconnects (if they were disconnected)
+    """
 
     if TYPE_CHECKING:
         parent: Final[Device]  # type: ignore[override]
@@ -373,7 +389,7 @@ class ParserEntity(handler.NamespaceParser, Entity):
     @override
     def set_unavailable(self):
         self.available = False
-        self.ns_value = self.__class__._INIT_ns_value
+        self.ns_value = self._INIT_ns_value
         self.flush_state()
 
 
@@ -576,7 +592,19 @@ class ToggleXParser(BinaryEntity, ParserEntity):
 
     def __init__(self, *args: "*InitArgs", **kwargs: "Unpack[Args]"):
         super().__init__(*args, **kwargs)
-        self.handler_togglex = self.parent.register_togglex_channel(self)
+        try:
+            for togglex_digest in self.parent.descriptor.digest[mc.KEY_TOGGLEX]:
+                if togglex_digest[mc.KEY_CHANNEL] == self.index.value:
+                    self.handler_togglex = self.parent.get_handler(
+                        mn.Appliance_Control_ToggleX
+                    )
+                    self.handler_togglex.register_parser(self)
+                    break
+            else:
+                self.handler_togglex = None
+        except KeyError:
+            # no "togglex" in digest ?
+            self.handler_togglex = None
 
     def _parse_togglex(self, payload: dict, /):
         is_on = bool(payload[mc.KEY_ONOFF])

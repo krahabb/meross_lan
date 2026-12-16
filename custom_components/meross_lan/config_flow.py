@@ -204,14 +204,8 @@ class BaseFlow(ce.ConfigEntryBaseFlow if TYPE_CHECKING else object):
         """
         api = self.api
         try:
-            device = api.devices[uuid]
-            if device:
-                if device._clients_connected:
-                    return next(iter(device._clients_connected.values()))
-                elif device._clients:
-                    return next(iter(device._clients.values()))
-                else:
-                    return None
+            if device := api.devices[uuid]:
+                return device.client
         except KeyError:
             pass
 
@@ -231,9 +225,10 @@ class BaseFlow(ce.ConfigEntryBaseFlow if TYPE_CHECKING else object):
             for mqttconnection in await profile.get_or_create_mqttconnections(uuid):
                 # Just the first
                 return MQTTConnection.Client(
-                    mqttconnection,
+                    mqttconnection.id,
                     api,
                     uuid=uuid,
+                    connection=mqttconnection,
                     key=device_config.get(mlc.CONF_KEY) or "",
                 )
 
@@ -292,9 +287,7 @@ class BaseFlow(ce.ConfigEntryBaseFlow if TYPE_CHECKING else object):
                 config[mlc.CONF_OBFUSCATE] = api_config[mlc.CONF_OBFUSCATE]
 
     def finish_flow(
-        self,
-        config: mlc.DeviceConfigType | mlc.ProfileConfigType | mlc.HubConfigType,
-        reload: bool = False,
+        self, config: mlc.DeviceConfigType | mlc.ProfileConfigType | mlc.HubConfigType
     ):
         """Used in ConfigFlow/OptionsFlow to terminate and exit (with save)."""
         raise NotImplementedError()
@@ -396,6 +389,11 @@ class BaseFlow(ce.ConfigEntryBaseFlow if TYPE_CHECKING else object):
                         profile_config[mlc.CONF_MFA_CODE] = True
                     # store the fresh credentials
                     profile_config.update(credentials)  # type: ignore
+                    # eventually...
+                    api.issue_registry.async_delete(
+                        mlc.DOMAIN,
+                        f"{mlc.ISSUE_CLOUD_TOKEN_EXPIRED}.{credentials[mc.KEY_USERID_]}.",
+                    )
 
                 if self._profile_entry:
                     # we were managing a profile OptionsFlow: fast save
@@ -411,10 +409,13 @@ class BaseFlow(ce.ConfigEntryBaseFlow if TYPE_CHECKING else object):
                     self.flow_manager.async_abort(profile_flow["flow_id"])
                 profile_entry = api.get_config_entry(unique_id)
                 if profile_entry:
-                    self.config_entries.async_update_entry(
+                    if self.config_entries.async_update_entry(
                         profile_entry,
                         data=profile_config,
-                    )
+                    ):
+                        self.config_entries.async_schedule_reload(
+                            profile_entry.entry_id
+                        )
                     if not self._is_keyerror:
                         # this flow was creating a profile but it's entry is
                         # already in place (and updated)
@@ -851,21 +852,25 @@ class BaseFlow(ce.ConfigEntryBaseFlow if TYPE_CHECKING else object):
         self, device_id: str, key: str, descriptor: DeviceDescriptor | None
     ) -> tuple[mlc.DeviceConfigType, DeviceDescriptor, MQTTConnection]:
         mqttconnections = None
-        if descriptor:
-            profile = self.api.profiles.get(descriptor.userId)
-            if profile and (profile.key == key):
-                if profile.allow_mqtt_publish:
-                    mqttconnections = await profile.get_or_create_mqttconnections(
-                        device_id
-                    )
-                    if not mqttconnections:
-                        raise Exception(
-                            f"Meross cloud profile ({profile.config[mc.KEY_EMAIL]}) brokers are unavailable at the moment"
-                        )
-                else:
-                    raise Exception(
-                        f"Meross cloud profile ({profile.config[mc.KEY_EMAIL]}) doesn't allow MQTT publishing"
-                    )
+        if descriptor and (descriptor.userId in self.api.profiles):
+            profile = self.api.profiles[descriptor.userId]
+            if not profile:
+                raise Exception(
+                    f"Meross cloud profile not loaded for userId {descriptor.userId}"
+                )
+            if profile.key != key:
+                raise Exception(
+                    f"Device key doesn't match Meross cloud profile ({profile.config[mc.KEY_EMAIL]}) key"
+                )
+            if not profile.allow_mqtt_publish:
+                raise Exception(
+                    f"Meross cloud profile ({profile.config[mc.KEY_EMAIL]}) doesn't allow MQTT publishing"
+                )
+            mqttconnections = await profile.get_or_create_mqttconnections(device_id)
+            if not mqttconnections:
+                raise Exception(
+                    f"Meross cloud profile ({profile.config[mc.KEY_EMAIL]}) brokers are unavailable at the moment"
+                )
 
         if not mqttconnections:
             # this means the device is not Meross cloud binded or the profile
@@ -1030,12 +1035,11 @@ class ConfigFlow(BaseFlow, ce.ConfigFlow, domain=mlc.DOMAIN):
             except MerossKeyError:
                 raise
             except Exception as e:
-                api = self.api
-                api.log(
-                    api.DEBUG,
-                    "DHCP verify of %s failed (%s): retrying in %s s",
+                self.api.log_exception(
+                    self.api.DEBUG,
+                    e,
+                    "DHCP verify (host:%s). Retrying in %s s",
                     host,
-                    str(e),
                     delay,
                 )
                 await asyncio.sleep(delay)
@@ -1050,107 +1054,76 @@ class ConfigFlow(BaseFlow, ce.ConfigFlow, domain=mlc.DOMAIN):
         macaddress = discovery_info.macaddress
         macaddress_fmt = fmt_macaddress(macaddress)
         # check if the device is already registered
-        try:
-            for entry in self.config_entries.async_entries(mlc.DOMAIN):
-                match ConfigEntryType.get_type_and_id(entry.unique_id):
-                    case (ConfigEntryType.DEVICE, uuid):
-                        if uuid[-12:].lower() != macaddress_fmt:
-                            continue
-                        if entry.source == ce.SOURCE_IGNORE:
-                            return self.async_abort(
-                                reason=FlowErrorKey.ALREADY_CONFIGURED
-                            )
-                        entry_data = entry.data
-                        entry_descriptor = DeviceDescriptor(
-                            entry_data[mlc.CONF_PAYLOAD]
-                        )
-                        if entry_descriptor.macAddress_fmt != macaddress_fmt:
-                            # This is an error though:the check against device_id[-12:]
-                            # should have identified this...let it be..
-                            continue
-
-                        if entry_data.get(mlc.CONF_HOST) != host:
-                            # before updating, check the host ip is 'really' valid
-                            try:
-                                _device_config, _descriptor = (
-                                    await self._async_http_discovery_retry(
-                                        host, entry_data.get(mlc.CONF_KEY)
-                                    )
-                                )
-                                if (
-                                    _device_config[mlc.CONF_DEVICE_ID]
-                                    == entry_data[mlc.CONF_DEVICE_ID]
-                                ):
-                                    data = dict(entry_data)
-                                    data.update(_device_config)
-                                    data[mlc.CONF_TIMESTAMP] = (
-                                        time()
-                                    )  # force ConfigEntry update..
-                                    self.config_entries.async_update_entry(
-                                        entry, data=data
-                                    )
-                                    api.log(
-                                        api.INFO,
-                                        "DHCP updated (ip:%s mac:%s) for uuid:%s",
-                                        host,
-                                        macaddress,
-                                        uuid=entry_descriptor.uuid,
-                                    )
-                                else:
-                                    api.log(
-                                        api.WARNING,
-                                        "received a DHCP update (ip:%s mac:%s) but the new uuid:%s doesn't match the configured one (uuid:%s)",
-                                        host,
-                                        macaddress,
-                                        api.loggable_device_id(_descriptor.uuid),
-                                        uuid=entry_descriptor.uuid,
-                                    )
-
-                            except Exception as e:
-                                api.log_exception(
-                                    api.WARNING,
-                                    e,
-                                    "trying to identify (ip:%s mac:%s uuid:%s)",
-                                    host,
-                                    macaddress,
-                                    uuid=entry_descriptor.uuid,
-                                )
+        for entry in self.config_entries.async_entries(mlc.DOMAIN):
+            match ConfigEntryType.get_type_and_id(entry.unique_id):
+                case (ConfigEntryType.DEVICE, uuid):
+                    if entry.source == ce.SOURCE_IGNORE:
                         return self.async_abort(reason=FlowErrorKey.ALREADY_CONFIGURED)
-
-                    case _:
+                    config = entry.data
+                    descriptor = DeviceDescriptor(config[mlc.CONF_PAYLOAD])
+                    if descriptor.macAddress_fmt != macaddress_fmt:
                         continue
-
-        except Exception as exception:
-            api.log_exception(api.WARNING, exception, "DHCP update check")
-
-        try:
-            # try device identification so the user/UI has a good context to start with
-            for profile in api.active_profiles():
-                try:
-                    return await self._async_set_device_config(
-                        *await self._async_http_discovery(host, profile.key)
+                    if config.get(mlc.CONF_HOST) == host:
+                        return self.async_abort(reason=FlowErrorKey.ALREADY_CONFIGURED)
+                    # before updating, check the host ip is 'really' valid
+                    try:
+                        new_config, new_descriptor = (
+                            await self._async_http_discovery_retry(
+                                host, config.get(mlc.CONF_KEY)
+                            )
+                        )
+                    except Exception as e:
+                        api.log_exception(
+                            api.WARNING,
+                            e,
+                            "trying to identify (ip:%s mac:%s uuid:%s)",
+                            host,
+                            macaddress,
+                            uuid=descriptor.uuid,
+                        )
+                        return self.async_abort(reason=FlowErrorKey.ALREADY_CONFIGURED)
+                    if new_config[mlc.CONF_DEVICE_ID] != config[mlc.CONF_DEVICE_ID]:
+                        api.log(
+                            api.WARNING,
+                            "received a DHCP update (ip:%s mac:%s) but the new uuid:%s doesn't match the configured one (uuid:%s)",
+                            host,
+                            macaddress,
+                            api.loggable_device_id(new_descriptor.uuid),
+                            uuid=descriptor.uuid,
+                        )
+                        return self.async_abort(reason=FlowErrorKey.ALREADY_CONFIGURED)
+                    if self.config_entries.async_update_entry(
+                        entry, data=config | new_config
+                    ):
+                        self.config_entries.async_schedule_reload(entry.entry_id)
+                    api.log(
+                        api.INFO,
+                        "DHCP updated (ip:%s mac:%s) for uuid:%s",
+                        host,
+                        macaddress,
+                        uuid=descriptor.uuid,
                     )
-                except Exception:
-                    pass
+                    return self.async_abort(reason=FlowErrorKey.ALREADY_CONFIGURED)
 
-            if key := api.key:
-                try:
-                    return await self._async_set_device_config(
-                        *await self._async_http_discovery(host, key)
-                    )
-                except Exception:
-                    pass
+                case _:
+                    continue
 
-        except Exception as exception:
-            api.log_exception(
-                api.DEBUG,
-                exception,
-                "identifying meross device (ip:%s host:%s mac:%s)",
-                host,
-                discovery_info.hostname,
-                macaddress,
-            )
-            # forgive and continue if we cant discover the device...let the user work it out
+        # try device identification so the user/UI has a good context to start with
+        for profile in api.active_profiles():
+            try:
+                return await self._async_set_device_config(
+                    *await self._async_http_discovery(host, profile.key)
+                )
+            except Exception:
+                pass
+
+        if key := api.key:
+            try:
+                return await self._async_set_device_config(
+                    *await self._async_http_discovery(host, key)
+                )
+            except Exception:
+                pass
 
         for progress in self.flow_manager.async_progress_by_handler(
             self.handler,
@@ -1201,11 +1174,7 @@ class ConfigFlow(BaseFlow, ce.ConfigFlow, domain=mlc.DOMAIN):
             data=self.device_config,
         )
 
-    def finish_flow(
-        self,
-        config: "Mapping[str, Any]",
-        reload: bool = False,
-    ):
+    def finish_flow(self, config: "Mapping[str, Any]"):
         return self.async_create_entry(title=self._title, data=config)
 
     async def _async_set_device_config(
@@ -1491,8 +1460,10 @@ class OptionsFlow(BaseFlow, ce.OptionsFlow):
                     await client.async_configure_timezone(timezone, uuid=uuid, key=_key)
 
                 # cleanup keys which might wrongly have been persisted
+                # TODO: get rid of this patching and setup proper versioning
                 config.pop(mlc.CONF_CLOUD_KEY, None)
                 config.pop(mlc.CONF_TRACE, None)  # totally removed in v5.0
+                config.pop(mlc.CONF_TIMESTAMP, None)  # totally removed in v6.0.3
                 return self.finish_flow(config)
 
             else:
@@ -1633,13 +1604,11 @@ class OptionsFlow(BaseFlow, ce.OptionsFlow):
             },
         )
 
-    def finish_flow(
-        self,
-        config: "Mapping[str, Any]",
-        reload: bool = False,
-    ):
+    def finish_flow(self, config: "Mapping[str, Any]", reload: bool = False):
         """Used in OptionsFlow to terminate and exit (with save)."""
-        self.config_entries.async_update_entry(self.config_entry, data=config)
-        if reload:
+        if (
+            self.config_entries.async_update_entry(self.config_entry, data=config)
+            or reload
+        ):
             self.config_entries.async_schedule_reload(self.config_entry_id)
         return self.async_create_entry(data=None)  # type: ignore

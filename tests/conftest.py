@@ -179,3 +179,41 @@ def merossmqtt_mock(hass):
 def time_mock(hass):
     with helpers.TimeMocker(hass) as _time_mock:
         yield _time_mock
+
+
+@pytest.fixture(autouse=True)
+def fail_on_entity_platform_errors():
+    """
+    Fails any test where Home Assistant could not add one of our entities.
+    HA catches exceptions raised while adding an entity (e.g. in the 'name'
+    property) and only logs 'Error adding entity ...': the entity just never
+    shows up, so without this check such a regression goes unnoticed
+    (see #760: broken naming on HA 2026.12 while all tests still passed).
+    """
+    import logging
+
+    class _Collector(logging.Handler):
+        def __init__(self):
+            super().__init__(logging.ERROR)
+            self.records: list[logging.LogRecord] = []
+
+        def emit(self, record: logging.LogRecord):
+            # HA logs this through the logger of the entity component
+            # (e.g. homeassistant.components.switch) so we listen on root
+            if (
+                isinstance(record.msg, str)
+                and record.msg.startswith("Error adding entit")
+                and "meross_lan" in record.getMessage()
+            ):
+                self.records.append(record)
+
+    collector = _Collector()
+    logger = logging.getLogger()
+    logger.addHandler(collector)
+    try:
+        yield
+    finally:
+        logger.removeHandler(collector)
+    assert not collector.records, "HA failed to add meross_lan entities:\n" + "\n".join(
+        record.getMessage() for record in collector.records
+    )

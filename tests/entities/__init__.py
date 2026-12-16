@@ -28,9 +28,9 @@ if TYPE_CHECKING:
     DeviceEntitiesType = MerossEntityTypesList
     DigestEntitiesType = dict[str, MerossEntityTypesDigestContainer]
     NamespaceEntitiesType = dict[mn.Namespace, MerossEntityTypesList]
-    HubSubDeviceEntitiesType = dict[str | None, MerossEntityTypesList]
-    """Container mapping the expected entities for any specific subdevice type.
-    None (in the map) means the entities list is expected for any device type (i.e. battery)."""
+    HubSubDeviceEntitiesType = dict[
+        str | None, dict[mn.Namespace | None, MerossEntityTypesList]
+    ]
 
 
 class EntityComponentTest:
@@ -73,7 +73,12 @@ class EntityComponentTest:
         NAMESPACES_ENTITIES: ClassVar[NamespaceEntitiesType]
         """Types of entities which are instanced based off namespace ability presence."""
         HUB_SUBDEVICES_ENTITIES: ClassVar[HubSubDeviceEntitiesType]
-        """Types of entities which are instanced based off subdevice definition in Hub digest."""
+        """Types of entities which are instanced based off subdevice definition presence in Hub digest.
+        HUB_SUBDEVICES_ENTITIES[None] are expected for any kind of subdevice,
+        HUB_SUBDEVICES_ENTITIES[subdevice_type] are expected for any subdevice of that type.
+        The inner dict maps entities expected for a subdevice type based off namespace availability.
+        HUB_SUBDEVICES_ENTITIES[subdevice_type][None] are expected whatever namespace abilities are available,
+        HUB_SUBDEVICES_ENTITIES[subdevice_type][namespace] are expected if that namespace ability is present."""
 
     DEVICE_ENTITIES = []
     """Types of entities which are instanced on every device."""

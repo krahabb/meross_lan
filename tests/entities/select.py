@@ -2,6 +2,7 @@ from homeassistant.components import select as haec
 
 from custom_components.meross_lan import climate, select
 from custom_components.meross_lan.devices import diffuser, misc, ms600, spray
+from custom_components.meross_lan.devices.hub.mts import mn_h, mts150
 from custom_components.meross_lan.devices.thermostat import (
     MtsHoldAction,
     MtsTempUnit,
@@ -43,14 +44,18 @@ class EntityTest(EntityComponentTest):
         mn.Appliance_System_LedMode: [misc.LedMode],
     }
     HUB_SUBDEVICES_ENTITIES = {
-        mc.TYPE_MTS100: [climate.MtsClimate.TrackSensorSelect],
-        mc.TYPE_MTS100V3: [climate.MtsClimate.TrackSensorSelect],
-        mc.TYPE_MTS150: [climate.MtsClimate.TrackSensorSelect],
-        mc.KEY_TEMPHUMI: [
-            select.SelectParser,  # timeCfg_am
-            select.SelectParser,  # ms130Cfg_bl_bri
-            select.SelectParser,  # unitCfg_tempUnit
-        ],
+        mc.TYPE_MTS100: {None: [climate.MtsClimate.TrackSensorSelect]},
+        mc.TYPE_MTS150: {
+            None: [climate.MtsClimate.TrackSensorSelect],
+            mn_h.Appliance_Hub_Mts100_Config: [mts150.PidGradeSelect],
+        },
+        mc.KEY_TEMPHUMI: {
+            mn.Appliance_Config_DeviceCfg: [
+                select.SelectParser,  # timeCfg_am
+                select.SelectParser,  # ms130Cfg_bl_bri
+                select.SelectParser,  # unitCfg_tempUnit
+            ]
+        },
     }
 
     async def async_test_enabled_callback(self, entity: haec.SelectEntity):

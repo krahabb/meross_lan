@@ -7,6 +7,7 @@ from custom_components.meross_lan.merossclient.protocol import (
     namespaces as mn,
 )
 from custom_components.meross_lan.merossclient.protocol.namespaces import (
+    hub as mn_h,
     thermostat as mn_t,
 )
 from custom_components.meross_lan.sensor import (
@@ -92,28 +93,34 @@ class EntityTest(EntityComponentTest):
     }
 
     HUB_SUBDEVICES_ENTITIES = {
-        None: [SensorParser],  # actual implementation of battery sensor
-        mc.TYPE_MS100: [SensorParser, SensorParser],  # temp/humi sensors
-        mc.KEY_TEMPHUMI: [
-            SensorParser,
-            SensorParser,
-            SensorParser,
-        ],  # temp/humi/light sensors
-        mc.TYPE_MTS100: [
-            SensorParser
-        ],  # additional (disabled) current temperature sensor
-        mc.TYPE_MTS100V3: [
-            SensorParser
-        ],  # additional (disabled) current temperature sensor
-        mc.TYPE_MTS150: [
-            SensorParser,  # additional (disabled) current temperature sensor
-            SensorEntity,  # (disabled) motor position
-            SensorEntity,  # (disabled) motor start count
-        ],
-        mc.KEY_SMOKEALARM: [
-            ms.gs559,
-            EnumParser,
-        ],  # status, interConn sensors
+        None: {
+            mn_h.Appliance_Hub_Battery: [SensorParser]
+        },  # actual implementation of battery sensor
+        mc.TYPE_MS100: {None: [SensorParser, SensorParser]},  # temp/humi sensors
+        mc.KEY_TEMPHUMI: {
+            mn.Appliance_Control_Sensor_LatestX: [
+                SensorParser,  # temp
+                SensorParser,  # humi
+                SensorParser,  # light
+            ]
+        },
+        mc.TYPE_MTS100: {
+            None: [SensorParser]  # additional (disabled) current temperature sensor
+        },
+        mc.TYPE_MTS150: {
+            None: [
+                SensorParser,  # additional (disabled) current temperature sensor
+                SensorParser,  # motor position
+                SensorParser,  # motor start count
+                SensorParser,  # motor total path
+            ]
+        },
+        mc.KEY_SMOKEALARM: {
+            None: [
+                ms.gs559,  # status
+                EnumParser,  # interConn
+            ]
+        },
     }
 
     async def async_test_enabled_callback(self, entity: EnumParser | SensorParser):

@@ -414,7 +414,7 @@ class mts150(mts100):
     def __init__(self, descriptor: "SubDeviceDescriptor", hub: "Hub", /, **kwargs):
         mts100.__init__(self, descriptor, hub, **kwargs)
 
-        for key, entity_def in self.__class__.ENTITY_DEFS.items():
+        for key, entity_def in self.ENTITY_DEFS.items():
             setattr(self, key, entity_def(self))
 
         PidGradeSelect = mts150.PidGradeSelect

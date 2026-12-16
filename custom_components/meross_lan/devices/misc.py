@@ -31,7 +31,8 @@ class ConfigOverTemp(MappingParser):
             entity_key="config_overtemp_enable", value_on=1, value_off=2
         ),
         mc.KEY_TYPE: SelectParser.DEF(
-            entity_key="config_overtemp_type", options_map={1: "alert", 2: "turn_off"}
+            entity_key="config_overtemp_type",
+            options_map={-1: mlc.hac.STATE_UNKNOWN, 1: "alert", 2: "turn_off"},
         ),
     }
 

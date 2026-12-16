@@ -333,10 +333,6 @@ class GarageDoor(Cover.RestoreEntity, Cover):
         # device does not report these configuration options at all.
         self.doorCloseDuration = _DurationHelper(self, mc.KEY_DOORCLOSEDURATION)
         self.doorOpenDuration = _DurationHelper(self, mc.KEY_DOOROPENDURATION)
-        # ToggleX behavior in cover (garage/rollershutter) is not very clear
-        # most devices expose the ns in abilities and maybe also channel indexes in digest
-        # but the effect of toggling is unknown. We just silence any incoming message here.
-        device.register_togglex_channel(self)
 
     async def async_added_to_hass(self):
         with self.exception_warning("restoring previous state"):
@@ -467,6 +463,17 @@ class GarageDoor(Cover.RestoreEntity, Cover):
                 )
                 self._transition_cancel()
             self.binary_sensor_timeout.update_ok(is_closed)
+        elif self.binary_sensor_timeout.is_on and (
+            self.binary_sensor_timeout.extra_state_attributes.get(
+                GarageTimeoutBinarySensor.ATTR_TRANSITION_TARGET
+            )
+            == (Cover.CoverState.CLOSED if is_closed else Cover.CoverState.OPEN)
+        ):
+            # A previous transition timed out but the door has now reached the
+            # target it missed (moved by the wall button, a remote or the app):
+            # clear the 'problem' instead of keeping it latched until the next
+            # transition commanded from HA.
+            self.binary_sensor_timeout.update_ok(is_closed)
 
         self.is_closed = is_closed
         self.flush_state()
@@ -524,7 +531,10 @@ class GarageDoor(Cover.RestoreEntity, Cover):
 
     @override
     def _transition_callback(self, /):
-        if self.parent.transport is Transport.HTTP and not self.parent.mqtt_active:
+        device = self.parent
+        if device.transport is Transport.HTTP and not (
+            device.mqtt and device.mqtt.is_connected
+        ):
             self.handler_ns.schedule_get(self.index)
 
     @override
@@ -546,6 +556,7 @@ class GarageDoor(Cover.RestoreEntity, Cover):
         self.is_closing = False
         self.is_opening = False
         self._transition_start = 0.0
+        self.flush_state()
 
         if was_closing != self.is_closed:
             # looks like on MQTT we don't receive a PUSHed state update? (#415)
@@ -557,10 +568,8 @@ class GarageDoor(Cover.RestoreEntity, Cover):
                 else:
                     self.binary_sensor_timeout.update_timeout(was_closing)
             except Exception:
-                self.flush_state()
                 self.binary_sensor_timeout.update_timeout(was_closing)
         else:
-            self.flush_state()
             self.binary_sensor_timeout.update_ok(was_closing)
 
     def _update_transition_duration(self, transition_duration, /):

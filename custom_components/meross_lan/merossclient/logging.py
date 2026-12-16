@@ -454,7 +454,7 @@ class Loggable(metaclass=abc.ABCMeta):
             for _listener in self.shutdown_broadcast:
                 _listener()
             del self.shutdown_broadcast
-        for _attr in self.__class__._AUTO_DESTROY_:
+        for _attr in self._AUTO_DESTROY_:
             delattr(self, _attr)
 
     def __repr__(self):

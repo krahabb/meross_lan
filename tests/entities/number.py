@@ -1,13 +1,12 @@
 from homeassistant.components import number as haec
 
-from custom_components.meross_lan import number
 from custom_components.meross_lan.devices import (
     garagedoor as gd,
     ms600,
     rollershutter as rs,
 )
 from custom_components.meross_lan.devices.hub import ms
-from custom_components.meross_lan.devices.hub.mts import mts100
+from custom_components.meross_lan.devices.hub.mts import mn_h, mts100
 from custom_components.meross_lan.devices.thermostat import (
     MtsClimate,
     MtsCommonTemperatureExtNumber,
@@ -25,6 +24,7 @@ from custom_components.meross_lan.merossclient.protocol import (
     const as mc,
     namespaces as mn,
 )
+from custom_components.meross_lan.number import NumberEntity, NumberParser
 
 from tests.entities import EntityComponentTest
 
@@ -54,7 +54,7 @@ class EntityTest(EntityComponentTest):
         },
     }
     NAMESPACES_ENTITIES = {
-        mn.Appliance_Config_Alarm: [number.NumberParser],
+        mn.Appliance_Config_Alarm: [NumberParser],
         mn.Appliance_GarageDoor_Config: [
             gd.GarageConfigNumber,
             gd.GarageConfigNumber,  # doorOpenDuration
@@ -75,36 +75,46 @@ class EntityTest(EntityComponentTest):
         mn.Appliance_Control_Screen_Brightness: [ScreenBrightnessNumber] * 2,
         mn_t.Appliance_Control_Thermostat_DeadZone: [MtsDeadZoneNumber],
         mn_t.Appliance_Control_Thermostat_Frost: [MtsFrostNumber],
-        mn_t.Appliance_Control_Thermostat_HoldAction: [number.NumberParser],
+        mn_t.Appliance_Control_Thermostat_HoldAction: [NumberParser],
         mn_t.Appliance_Control_Thermostat_ModeC: [
             Mts300Climate.AdjustNumber,
             Mts300Climate.AdjustNumber.AdjustHumidityNumber,  # humidity_calibration
-            number.NumberParser,  # fan_hold_time
+            NumberParser,  # fan_hold_time
         ],
         mn_t.Appliance_Control_Thermostat_Overheat: [MtsOverheatNumber],
     }
     HUB_SUBDEVICES_ENTITIES = {
-        mc.TYPE_MS100: [
-            ms.ms100.SensorAdjustNumber,  # config_adjust_humidity
-            ms.ms100.SensorAdjustNumber,  # config_adjust_temperature
-        ],
-        mc.TYPE_MTS100: _MTS100_ENTITES,
-        mc.TYPE_MTS100V3: _MTS100_ENTITES,
-        mc.TYPE_MTS150: _MTS100_ENTITES,
-        mc.KEY_MST: [
-            number.NumberParser,  # mstCfg_dura
-            number.NumberParser,  # mstCfg_calibration_waCon
-            # TODO: for mst200 we should duplicate this but the logic is way out of our testing configuration standards
-        ],
-        mc.KEY_TEMPHUMI: [
-            number.NumberParser,  # calibrateCfg_temp
-            number.NumberParser,  # calibrateCfg_humi
-            number.NumberParser,  # ms130Cfg_bl_lv
-            number.NumberParser,  # ms130Cfg_bl_sleep
-        ],
+        mc.TYPE_MS100: {
+            mn_h.Appliance_Hub_Sensor_Adjust: [
+                ms.ms100.SensorAdjustNumber,  # config_adjust_humidity
+                ms.ms100.SensorAdjustNumber,  # config_adjust_temperature
+            ]
+        },
+        mc.TYPE_MTS100: {None: _MTS100_ENTITES},
+        mc.TYPE_MTS150: {
+            None: _MTS100_ENTITES,
+            mn_h.Appliance_Hub_Mts100_Config: [
+                NumberParser,
+                NumberParser,
+            ],  # pid_p, pid_i
+        },
+        mc.KEY_MST: {
+            mn.Appliance_Config_DeviceCfg: [
+                NumberParser,  # mstCfg_dura
+                NumberParser,  # mstCfg_calibration_waCon
+            ]
+        },
+        mc.KEY_TEMPHUMI: {
+            mn.Appliance_Config_DeviceCfg: [
+                NumberParser,  # calibrateCfg_temp
+                NumberParser,  # calibrateCfg_humi
+                NumberParser,  # ms130Cfg_bl_lv
+                NumberParser,  # ms130Cfg_bl_sleep
+            ]
+        },
     }
 
-    async def async_test_each_callback(self, entity: number.NumberEntity):
+    async def async_test_each_callback(self, entity: NumberEntity):
         if type(entity) is gd.EmulatedNumber and type(entity.parent) is gd.GarageDoor:
             EntityComponentTest.expected_entity_types.remove(gd.GarageConfigNumber)
 
@@ -129,8 +139,8 @@ class EntityTest(EntityComponentTest):
                 await climate.switch_fan_hold.async_turn_on()
         await super().async_test_each_callback(entity)
 
-    async def async_test_enabled_callback(self, entity: number.NumberEntity):
-        is_config_number = isinstance(entity, number.NumberParser)
+    async def async_test_enabled_callback(self, entity: NumberEntity):
+        is_config_number = isinstance(entity, NumberParser)
         get_hass_state = EntityComponentTest.get_hass_state
         time_mocker = self.device_context.time_mock
         await self.async_service_call(
@@ -148,8 +158,8 @@ class EntityTest(EntityComponentTest):
         assert (state := get_hass_state(self.entity_id))
         assert float(state.state) == entity.min_value, "min_value"
 
-    async def async_test_disabled_callback(self, entity: number.NumberEntity):
-        is_config_number = isinstance(entity, number.NumberParser)
+    async def async_test_disabled_callback(self, entity: NumberEntity):
+        is_config_number = isinstance(entity, NumberParser)
         time_mocker = self.device_context.time_mock
         await entity.async_set_native_value(entity.native_max_value)
         if is_config_number:

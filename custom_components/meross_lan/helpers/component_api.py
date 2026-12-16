@@ -5,7 +5,7 @@ from bleak.exc import BleakError
 from homeassistant.components import bluetooth as ha_bt, mqtt
 from homeassistant.core import SupportsResponse, callback
 from homeassistant.data_entry_flow import AbortFlow
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
@@ -152,17 +152,22 @@ class HAMQTTConnection(MQTTConnection):
         /,
         **kwargs: "Unpack[HAMQTTConnection.RequestRawArgs]",
     ):
+        if not self.is_connected:
+            raise MerossTransportError(self, "Disconnected", request=message)
+        if not self.allow_publish:
+            raise MerossTransportError(
+                self, "Publishing not allowed in configuration", request=message
+            )
+
         self.on_tx(message)
         try:
             await mqtt.async_publish(
                 self.parent.hass,
-                mc.TOPIC_REQUEST.format(kwargs["uuid"]),
+                mc.TOPIC_REQUEST.format(kwargs.get("uuid", message.uuid)),
                 message.json,
             )
         except Exception as e:
-            raise MerossTransportError(
-                self, request=message, uuid=kwargs["uuid"]
-            ) from e
+            raise MerossTransportError(self, request=message) from e
         self.on_publish()
 
     # interface: self
@@ -219,13 +224,7 @@ class HAMQTTConnection(MQTTConnection):
         if message.method == mc.METHOD_SET:
             self.create_task(
                 self.async_publish_raw(
-                    MerossAckReply(
-                        message,
-                        {},
-                        key,
-                        mc.TOPIC_RESPONSE.format(uuid),
-                    ),
-                    uuid=uuid,
+                    MerossAckReply(message, {}, key, mc.TOPIC_RESPONSE.format(uuid))
                 ),
                 "._handle_Appliance_Control_Bind",
                 eager_start=True,
@@ -239,10 +238,7 @@ class HAMQTTConnection(MQTTConnection):
         # if not replied (see #346)
         if message.method == mc.METHOD_PUSH:
             self.create_task(
-                self.async_publish_raw(
-                    MerossPushReply(message, message.payload),
-                    uuid=message.uuid,
-                ),
+                self.async_publish_raw(MerossPushReply(message, message.payload)),
                 "._handle_Appliance_Control_ConsumptionConfig",
                 eager_start=True,
             )
@@ -260,8 +256,7 @@ class HAMQTTConnection(MQTTConnection):
                 self.async_publish_raw(
                     MerossPushReply(
                         message, {mc.KEY_CLOCK: {mc.KEY_TIMESTAMP: int(self.time())}}
-                    ),
-                    uuid=message.uuid,
+                    )
                 ),
                 "._handle_Appliance_System_Clock",
                 eager_start=True,
@@ -591,7 +586,7 @@ class ComponentApi(MQTTProfile):
                 )
 
             async def _async_device_request(device: "Device"):
-                _client = device._clients.get(protocol) or device._clients.get(
+                _client = device.clients.get(protocol) or device.clients.get(
                     device.transport
                 )
                 if not _client:
@@ -728,8 +723,13 @@ class ComponentApi(MQTTProfile):
         self.key = config.get(mlc.CONF_KEY) or ""
         self.obfuscate = config.get(mlc.CONF_OBFUSCATE, True)
         self.configure_logger()
+        mqttconnection = self.mqttconnection
+        mqttconnection.configure_logger()
+        if mqttconnection.sensor_connection:
+            mqttconnection.sensor_connection.configure_logger()
+        if not await mqttconnection.async_connect():
+            raise ConfigEntryNotReady("MQTT unavailable")
         await MQTTProfile.async_setup_entry(self, hass, config_entry)
-        self.mqttconnection.entry_update_listener(self)
 
     # interface: MQTTProfile
     @property
@@ -768,9 +768,12 @@ class ComponentApi(MQTTProfile):
                 mlc.DOMAIN, unique_id
             )
         except AttributeError:
-            for config_entry in self.config_entries.async_entries(mlc.DOMAIN):
-                if config_entry.unique_id == unique_id:
-                    return config_entry
+            for config_entry in (
+                entry
+                for entry in self.config_entries.async_entries(mlc.DOMAIN)
+                if entry.unique_id == unique_id
+            ):
+                return config_entry
             return None
 
     def get_config_flow(self, unique_id: str):

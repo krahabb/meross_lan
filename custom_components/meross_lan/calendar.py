@@ -165,6 +165,8 @@ class MtsSchedule(ParserEntity, calendar.CalendarEntity):
         _schedule_entry_count_max: int
         _schedule_entry_count_min: int
 
+        supported_features: calendar.CalendarEntityFeature
+
         class Args(ParserEntity.Args):
             climate: MtsClimate
             ns: mn.Namespace

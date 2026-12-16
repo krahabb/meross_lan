@@ -148,48 +148,11 @@ class MQTTConnection(AbstractMQTTConnection):
     """
 
     class Client(AbstractMQTTConnection.Client):
-        """Implements  a 'soft' client for a single device over an MQTTConnection."""
 
         if TYPE_CHECKING:
             id: Final[HostAddress]  # type: ignore[override]
             device: Final[Device]  # type: ignore[override]
             connection: Final["MQTTConnection"]  # type: ignore[override]
-
-            class ConnectArgs(AbstractMQTTConnection.Client.ConnectArgs):
-                pass
-
-            class RequestRawArgs(AbstractMQTTConnection.Client.RequestRawArgs):
-                pass
-
-        __slots__ = ()
-
-        def __init__(
-            self,
-            connection: "MQTTConnection",
-            parent: "Loggable",
-            /,
-            uuid: str,
-            key: str,
-        ):
-            AbstractMQTTConnection.Client.__init__(
-                self,
-                connection.id,
-                parent,
-                connection=connection,
-                uuid=uuid,
-                key=key,
-                loop=connection.loop,
-            )
-
-        @override
-        def on_async_mqtt_message(self, message: "MerossMessage", /):
-            """Message processing entry point for MQTT (PUSH) messages."""
-            AbstractMQTTConnection.Client.on_async_mqtt_message(self, message)
-            device = self.device
-            if not device.is_connected:
-                device.on_connect()
-                device.polling_start()
-            device._handle(message)
 
     if TYPE_CHECKING:
 
@@ -225,7 +188,7 @@ class MQTTConnection(AbstractMQTTConnection):
         **kwargs: "Unpack[Args]",
     ):
         self.mqttdiscovering = set()
-        self.session_handlers = self.__class__.SESSION_HANDLERS
+        self.session_handlers = self.SESSION_HANDLERS
         self.sensor_connection = None
         kwargs["key"] = profile.key
         kwargs["is_cloud"] = profile.is_cloud_profile
@@ -373,9 +336,7 @@ class MQTTConnection(AbstractMQTTConnection):
                     )
                     return
 
-                if (device.key == profile.key) and (
-                    device.descriptor.userId == profile.id
-                ):
+                if device.descriptor.userId == profile.id:
                     if device.profile != profile:
                         profile.link(device)
                     client = device.mqtt
@@ -438,30 +399,14 @@ class MQTTConnection(AbstractMQTTConnection):
         if not self.sensor_connection:
             ConnectionSensor(self)
 
-    def entry_update_listener(self, profile: "MQTTProfile"):
-        """Called by the ApiProfile to propagate config changes"""
-        self.configure_logger()
-        if self.sensor_connection:
-            self.sensor_connection.configure_logger()
-
-        self.allow_publish = profile.allow_mqtt_publish  # type: ignore[assignment]
-        if self.allow_publish:
-            self.can_publish = self.is_connected  # type: ignore[assignment]
-            # restore class method
-            try:
-                del self.async_publish_raw
-            except AttributeError:
-                pass
-        else:
-            # install a method override to forcibly disable MQTT publish
-            self.can_publish = False  # type: ignore[assignment]
-            self.async_publish_raw = MQTTConnection._async_publish_raw_disabled
-
-        self.rl_rate = profile.rl_rate  # type: ignore[assignment]
-        self.rl_window_size = profile.rl_window_size  # type: ignore[assignment]
-
     def attach(self, device: "Device", /):
-        client = MQTTConnection.Client(self, device, uuid=device.id, key=device.key)
+        client = MQTTConnection.Client(
+            self.id,
+            device,
+            connection=self,
+            uuid=device.id,
+            key=device.key,
+        )
         device.add_client(client)
         return client
 
@@ -569,11 +514,6 @@ class MQTTProfile(ConfigEntryManager):
         for device in tuple(self.linkeddevices.values()):
             self.unlink(device)
         await ConfigEntryManager.async_shutdown(self)
-
-    async def entry_update_listener(self, hass, config_entry: "ConfigEntry"):
-        await ConfigEntryManager.entry_update_listener(self, hass, config_entry)
-        for mqttconnection in self.mqttconnections.values():
-            mqttconnection.entry_update_listener(self)
 
     async def async_create_diagnostic_entities(self):
         await ConfigEntryManager.async_create_diagnostic_entities(self)
