@@ -174,7 +174,7 @@ class FanMixin(Emulator if TYPE_CHECKING else object):
         for p_channel_request in payload[mc.KEY_CONFIG]:
             max_speed = p_channel_request[mc.KEY_MAXSPEED]
             if max_speed in (3, 4):
-                _, p_changed = self.update_namespace_state(
+                p_state, p_changed = self.update_namespace_state(
                     mn.Appliance_Control_Fan_Config, p_channel_request
                 )
                 if p_changed:
@@ -182,7 +182,7 @@ class FanMixin(Emulator if TYPE_CHECKING else object):
                     self.update_namespace_state(
                         mn.Appliance_Control_Fan, p_channel_request
                     )
-                return mc.METHOD_SETACK, {}
+                return mc.METHOD_SETACK, {mc.KEY_CONFIG: [p_state]}
             break
 
         raise Exception("Malformed request")
