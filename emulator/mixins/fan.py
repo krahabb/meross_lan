@@ -1,13 +1,27 @@
 from random import randint
 from typing import TYPE_CHECKING
 
+from custom_components.meross_lan.merossclient import (
+    extract_dict_payloads,
+)
+
 from . import Emulator, mc, mn
 
 if TYPE_CHECKING:
+    from typing import Final
+
+    from custom_components.meross_lan.merossclient.protocol import (
+        types as mt,
+    )
+
     from . import EmulatorDescriptor
 
 
 class FanMixin(Emulator if TYPE_CHECKING else object):
+
+    if TYPE_CHECKING:
+        _togglex_restore_channels: Final[set[int]]
+        """Set of channels to be restored when turning on master togglex."""
 
     NAMESPACES_DEFAULT: "Emulator.NSDefault" = {
         mn.Appliance_Control_Fan_Config: (
@@ -31,6 +45,12 @@ class FanMixin(Emulator if TYPE_CHECKING else object):
                 {mc.KEY_CHANNEL: 0, mc.KEY_SPEED: 0, mc.KEY_MAXSPEED: 4},
             )
 
+        if descriptor.type.startswith("mfc"):
+            self._togglex_restore_channels = set()
+            self.register_state_callback(
+                mn.Appliance_Control_ToggleX, self._togglex_state_callback
+            )
+
     def _scheduler(self):
         super()._scheduler()
         ns_name = mn.Appliance_Control_FilterMaintenance
@@ -43,6 +63,78 @@ class FanMixin(Emulator if TYPE_CHECKING else object):
                 p_payload_channel[mc.KEY_LMTIME] = self.epoch
                 if self.mqtt_connected:
                     self.mqtt_publish_push(ns_name, p_payload)
+
+    def _togglex_state_callback(
+        self,
+        ns: mn.Namespace,
+        new_state: "mt.control.ToggleX",
+        changed: "mt.JsonMapping",
+    ):
+        # To prevent recursion and stale data in _togglex_restore_channels, the set is
+        # always cleared whenever any child toggles. The idea is to have _togglex_restore_channels
+        # always empty unless master toggle is being switched off while some other is still on.
+        channel = new_state[mc.KEY_CHANNEL]
+        onoff = new_state[mc.KEY_ONOFF]
+        if channel == 0:
+            # Toggled master channel
+            if onoff:
+                # Restore channels. Make a copy since the set will be eventually cleared
+                # while turning on child toggles
+                for _channel in tuple(self._togglex_restore_channels):
+                    self.update_namespace_state(
+                        ns, {mc.KEY_CHANNEL: _channel, mc.KEY_ONOFF: 1}
+                    )
+            else:
+                # Save state and turn off channels
+                self._togglex_restore_channels.clear()
+                for _channel_state in extract_dict_payloads(
+                    self.namespaces[ns][ns.key]
+                ):
+                    _channel = _channel_state[mc.KEY_CHANNEL]
+                    if _channel == 0:
+                        continue
+                    if _channel_state[mc.KEY_ONOFF]:
+                        self._togglex_restore_channels.add(_channel)
+                        self.update_namespace_state(
+                            ns,
+                            {
+                                mc.KEY_CHANNEL: _channel,
+                                mc.KEY_ONOFF: 0,
+                            },
+                        )
+        else:
+            # Toggled any child channel
+            if onoff:
+                self._togglex_restore_channels.clear()  # Prevent recursion
+                self.update_namespace_state(
+                    ns,
+                    {
+                        mc.KEY_CHANNEL: 0,
+                        mc.KEY_ONOFF: 1,
+                    },
+                )
+            else:
+                master_on = False
+                child_off = True
+                for _channel_state in extract_dict_payloads(
+                    self.namespaces[ns][ns.key]
+                ):
+                    _channel = _channel_state[mc.KEY_CHANNEL]
+                    if _channel == 0:
+                        master_on = _channel_state[mc.KEY_ONOFF]
+                        continue
+                    if _channel_state[mc.KEY_ONOFF]:
+                        child_off = False
+                        break
+                if child_off and master_on:
+                    self._togglex_restore_channels.clear()  # Prevent recursion
+                    self.update_namespace_state(
+                        ns,
+                        {
+                            mc.KEY_CHANNEL: 0,
+                            mc.KEY_ONOFF: 0,
+                        },
+                    )
 
     def _SET_Appliance_Control_Fan(self, header, payload):
         # We need to override default behavior since any valid update

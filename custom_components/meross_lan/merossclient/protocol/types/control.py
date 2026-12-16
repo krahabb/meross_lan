@@ -144,6 +144,10 @@ class TempUnit(mt.ChannelPayload):
     tempUnit: int  # 1: Celsius 2: Fahreneit
 
 
+class ToggleX(mt.ChannelOnOff):
+    """Appliance.Control.ToggleX channel payload."""
+
+
 class OverTemp(TypedDict):
     """Appliance.Control.OverTemp. Reverse engineered PUSH
     {"payload": {"overTemp": {"value": 1, "timestamp": 1622547802, "type": 1}}}.

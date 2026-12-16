@@ -148,7 +148,7 @@ All_Digest = TypedDict(
         "garageDoor": list[garagedoor.State],
         "hub": hub.Digest,
         "thermostat": thermostat.Digest,
-        "togglex": list[mt.ChannelOnOff],
+        "togglex": list[control.ToggleX],
         "triggerx": mt.JsonList,
         "timerx": mt.JsonList,
         "light": control.Light,

@@ -31,7 +31,7 @@ from custom_components.meross_lan.merossclient.protocol.message import (
 
 if TYPE_CHECKING:
     from io import TextIOWrapper
-    from typing import Any, ClassVar, Mapping, NotRequired, TypedDict, Unpack
+    from typing import Any, Callable, ClassVar, Mapping, NotRequired, TypedDict, Unpack
 
     import paho.mqtt.client as mqtt
 
@@ -53,9 +53,9 @@ class EmulatorDescriptor(DeviceDescriptor):
             userId: NotRequired[int]
             timezone: NotRequired[str]
 
-        namespaces: "dict[str, MerossPayloadType]"
+        namespaces: dict[str, MerossPayloadType]
 
-    __slots__ = ("namespaces",)
+    __slots__ = "namespaces"
 
     def __init__(
         self,
@@ -277,6 +277,13 @@ class Emulator:
         will be 'explored' in MerossEmulator.__init__."""
         NAMESPACES_DEFAULT_IGNORE: ClassVar[tuple[mn.Namespace, ...]]
 
+        type NSStateCallback[_T: mt.JsonMapping] = Callable[
+            [mn.Namespace, _T, mt.JsonMapping], None
+        ]
+        """Callback signature used when dispatching an ns state update:
+        def mycallback(ns: mn.Namespace, new_state: mt.JsonMapping, changed: mt.JsonMapping)."""
+        _ns_state_callbacks: dict[mn.Namespace, list[NSStateCallback]]
+
     DEFAULT_KEY = mlc.PARAM_DEFAULT_KEY
     DEFAULT_UUID = "00000000000000000000000000000000"
 
@@ -307,6 +314,7 @@ class Emulator:
         "mqtt_client",
         "mqtt_connected",
         "_scheduler_unsub",
+        "_ns_state_callbacks",
         "_tzinfo",
         "_cipher",
         "boot_epoch",
@@ -318,7 +326,6 @@ class Emulator:
         self.key = kwargs.get("key") or Emulator.DEFAULT_KEY
         self.descriptor = descriptor
         self.namespaces = namespaces = descriptor.namespaces
-
         # Sanitization
         namespaces_default: "Emulator.NSDefault" = {}
         namespaces_default_ignore = []
@@ -389,6 +396,7 @@ class Emulator:
         self.mqtt_client: MQTTDeviceClient = None  # type: ignore
         self.mqtt_connected = None
         self._scheduler_unsub = None
+        self._ns_state_callbacks = {}
         self._tzinfo: ZoneInfo | None = None
         self._cipher = (
             HttpClient.Cipher(descriptor.id, self.key, descriptor.macAddress)
@@ -415,6 +423,7 @@ class Emulator:
         if self._scheduler_unsub:
             self._scheduler_unsub.cancel()
             self._scheduler_unsub = None
+        self._ns_state_callbacks.clear()
         if self.mqtt_client:
             await self._async_mqtt_shutdown()
 
@@ -818,6 +827,14 @@ class Emulator:
         self._scheduler_unsub = self.loop.call_later(30, self._scheduler)
         self.update_epoch()
 
+    def register_state_callback(self, ns: mn.Namespace, callback: "NSStateCallback"):
+        """Installs a callback to be called whenever a namespace state is
+        updated through 'update_namespace_state'."""
+        if ns in self._ns_state_callbacks:
+            self._ns_state_callbacks[ns].append(callback)
+        else:
+            self._ns_state_callbacks[ns] = [callback]
+
     def get_namespace_state(self, ns: mn.Namespace, *key_values):
         return get_element_by_index(
             self.namespaces[ns][ns.key], ns.index_type.get(*key_values)
@@ -877,13 +894,17 @@ class Emulator:
         p_state, p_changed = update_dict_strict_by_index(
             self.namespaces[ns][ns.key], payload, ns.index_type
         )
-        if p_changed and self.mqtt_connected and ns.has_psh:
-            # We still haven't properly normalized the PUSH payload structure.
-            # Here we assume it more or less follows the payload layout (list or dict) of the
-            # relative GET verb
-            self.mqtt_publish_push_ns(
-                ns, [p_state] if ns.payload_get.type is list else p_state
-            )
+        if p_changed:
+            if self.mqtt_connected and ns.has_psh:
+                # We still haven't properly normalized the PUSH payload structure.
+                # Here we assume it more or less follows the payload layout (list or dict) of the
+                # relative GET verb
+                self.mqtt_publish_push_ns(
+                    ns, [p_state] if ns.payload_get.type is list else p_state
+                )
+            if ns in self._ns_state_callbacks:
+                for callback in self._ns_state_callbacks[ns]:
+                    callback(ns, p_state, p_changed)
         return p_state, p_changed
 
     def mqtt_publish_push(self, namespace: str, payload: "MerossPayloadType"):

@@ -70,7 +70,7 @@ class ChannelPayload(TypedDict):
 class ChannelOnOff(ChannelPayload):
     """Common channel payload including an onoff field (various namespaces)."""
 
-    onoff: int
+    onoff: int  # Typically 0: off 1: on
 
 
 class IdPayload(TypedDict):
