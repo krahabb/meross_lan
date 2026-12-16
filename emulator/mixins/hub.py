@@ -215,11 +215,11 @@ class HubMixin(Emulator if TYPE_CHECKING else object):
                             if payload[subid_ns_key] != subdevice_id:
                                 continue
                             # Our payload default has a specific subdev binding and this is matching
-                            self.update_namespace_state(subid_ns, mixmode, payload)
+                            self.init_namespace_state(subid_ns, mixmode, payload)
                         except KeyError:
                             # Our payload default doesn't have a specific subid instance binding
                             # so we use it whatever subid instance we're processing.
-                            self.update_namespace_state(
+                            self.init_namespace_state(
                                 subid_ns,
                                 mixmode,
                                 {subid_ns_key: subdevice_id} | payload,
@@ -257,7 +257,7 @@ class HubMixin(Emulator if TYPE_CHECKING else object):
                         if "waDet" in subdevice.digest[mc.KEY_MST]:  # type: ignore
                             # mst200
                             channels = (1, 2)
-                            self.update_namespace_state(
+                            self.init_namespace_state(
                                 mn_h.Appliance_Control_Water,
                                 Emulator.NSDefaultMode.MixOut,
                                 [
@@ -274,7 +274,7 @@ class HubMixin(Emulator if TYPE_CHECKING else object):
                         else:
                             # mst100
                             channels = (0,)
-                            self.update_namespace_state(
+                            self.init_namespace_state(
                                 mn_h.Appliance_Control_Water,
                                 Emulator.NSDefaultMode.MixOut,
                                 {
@@ -284,7 +284,7 @@ class HubMixin(Emulator if TYPE_CHECKING else object):
                                     "lmTime": 0,
                                 },
                             )
-                        self.update_namespace_state(
+                        self.init_namespace_state(
                             mn.Appliance_Config_DeviceCfg,
                             Emulator.NSDefaultMode.MixOut,
                             [

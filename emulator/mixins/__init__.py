@@ -15,7 +15,6 @@ from custom_components.meross_lan.merossclient import (
     get_element_by_index_safe,
     get_macaddress_from_uuid,
     merge_dicts,
-    update_dict_strict,
     update_dict_strict_by_index,
 )
 from custom_components.meross_lan.merossclient.client.http import HttpClient
@@ -362,7 +361,7 @@ class Emulator:
 
                 if ns in namespaces_default:
                     _nsdefaultmode, _payload = namespaces_default[ns]
-                    self.update_namespace_state(ns, _nsdefaultmode, _payload)
+                    self.init_namespace_state(ns, _nsdefaultmode, _payload)
                     continue
 
                 # no default state set in NAMESPACES_DEFAULT
@@ -647,37 +646,9 @@ class Emulator:
                         return mc.METHOD_SETACK, {}
 
                 key_payload = payload[ns_key]
-                p_state = self.namespaces[ns][ns_key]
-
-                match ns.payload_set:
-                    case mn.PayloadType.LIST_IDX:
-                        assert type(key_payload) is list
-                        for p_payload_channel in key_payload:
-                            update_dict_strict_by_index(
-                                p_state, p_payload_channel, ns.index_type
-                            )
-                    case mn.PayloadType.DICT_IDX:
-                        if type(p_state) is list:
-                            update_dict_strict_by_index(
-                                p_state, key_payload, ns.index_type
-                            )
-                        else:
-                            update_dict_strict_by_index(
-                                [p_state], key_payload, ns.index_type
-                            )
-                    case mn.PayloadType.DICT:
-                        assert type(key_payload) is dict
-                        update_dict_strict(p_state, key_payload)
-                    case _:
-                        raise Exception(
-                            f"ns.payload_set({ns.payload_set}) not supported  for {namespace}"
-                        )
-
-                if self.mqtt_connected and ns.has_psh:
-                    # TODO: generalize to every namespace update (also in mixins)
-                    # by implementing some interception of update_dict_strict and
-                    # update_dict_strict_by_key. Then, only push if the state changed
-                    self.mqtt_publish_push(namespace, {ns_key: p_state})
+                assert type(key_payload) is ns.payload_set.type
+                for indexed_payload in extract_dict_payloads(key_payload):
+                    self.update_namespace_state(ns, indexed_payload)
 
                 return mc.METHOD_SETACK, {}
 
@@ -852,14 +823,14 @@ class Emulator:
             self.namespaces[ns][ns.key], ns.index_type.get(*key_values)
         )
 
-    def update_namespace_state(
+    def init_namespace_state(
         self,
         ns: mn.Namespace,
         nsdefaultmode: NSDefaultMode,
         payload: dict | list,
         /,
     ):
-        """updates the current state (stored in namespace key) eventually creating a default.
+        """Initializes the current state (stored in namespace key) eventually creating a default.
         Useful when sanitizing mixin state during init should the trace miss some well-known namespaces info
         """
         assert ns in self.descriptor.ability, "{ns} not present in abilities"
@@ -896,6 +867,24 @@ class Emulator:
                 p_namespace[ns.key] = payload
 
         return p_namespace
+
+    def update_namespace_state[_T: "mt.JsonMapping"](
+        self, ns: mn.Namespace, payload: _T, /
+    ) -> tuple[_T, _T]:
+        """Given a payload dict (either indexed or not depending on ns grammar) scans
+        current namespaces state and updates the corresponding entry returning the
+        updated (or not) one and the eventual changes (see 'update_dict_strict')."""
+        p_state, p_changed = update_dict_strict_by_index(
+            self.namespaces[ns][ns.key], payload, ns.index_type
+        )
+        if p_changed and self.mqtt_connected and ns.has_psh:
+            # We still haven't properly normalized the PUSH payload structure.
+            # Here we assume it more or less follows the payload layout (list or dict) of the
+            # relative GET verb
+            self.mqtt_publish_push_ns(
+                ns, [p_state] if ns.payload_get.type is list else p_state
+            )
+        return p_state, p_changed
 
     def mqtt_publish_push(self, namespace: str, payload: "MerossPayloadType"):
         """

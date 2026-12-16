@@ -469,10 +469,12 @@ class _PayloadType:
 
         build: Final[BuildType]
         indexed: Final[bool]
+        type: Final[type]
 
     __slots__ = (
         "build",
         "indexed",
+        "type",
         "__dict__",
     )
 
@@ -480,10 +482,12 @@ class _PayloadType:
         self,
         build: "BuildType",
         indexed: bool,
+        type: type,
         /,
     ):
         self.build = build
         self.indexed = indexed
+        self.type = type
 
     def build_get(self, ns: "Namespace", /, *idxs: IndexValue) -> "MerossRequestType":
         return ns, mc.METHOD_GET, self.build(ns, *idxs)
@@ -499,37 +503,42 @@ class PayloadType(_PayloadType, enum.Enum):
     def _build_unsupported(ns: "Namespace", /, *idxs) -> "MerossPayloadType":
         raise NotImplementedError("Unsupported payload type")
 
-    UNSUPPORTED = (_build_unsupported, False)
+    UNSUPPORTED = (_build_unsupported, False, type(None))
     """Method is not supported."""
-    UNKNOWN = lambda *args: EMPTY_DICT, False
+    UNKNOWN = lambda *args: EMPTY_DICT, False, object
     """Method is supported but payload type is unknown."""
-    EMPTY = lambda *args: EMPTY_DICT, False
+    EMPTY = lambda *args: EMPTY_DICT, False, dict
     """Payload for assigned method is an empty dict."""
-    DICT = lambda ns, *idxs: {ns.key: EMPTY_DICT}, False
+    DICT = lambda ns, *idxs: {ns.key: EMPTY_DICT}, False, dict
     """Command GET with {ns_key: {}} returns the state requested."""
     DICT_IDX = (
         lambda ns, *idxs: {ns.key: (idxs[0] if idxs else EMPTY_DICT)},
         True,
+        dict,
     )
     """Command GET with {ns_key: {}} returns all the (channels) state (index must be defined)."""
     DICT_IDX_65535 = (
         lambda ns, *idxs: {ns.key: idxs[0] if idxs else {mc.KEY_CHANNEL: 65535}},
         True,
+        dict,
     )
     """Command GET with channel 65535 in dict returns all the channels (only refoss devices ?). Else DICT_C_STRICT."""
     DICT_IDX_STRICT = (
         lambda ns, *idxs: {ns.key: idxs[0] if idxs else {mc.KEY_CHANNEL: 0}},
         True,
+        dict,
     )
     """Command GET with index in dict returns the channel state requested."""
     LIST_IDX = (
         lambda ns, *idxs: {ns.key: [*idxs]},
         True,
+        list,
     )
     """Command GET with an empty list returns all the (channels) state (index must be defined)."""
     LIST_IDX_STRICT = (
         lambda ns, *idxs: {ns.key: ([*idxs] if idxs else [{mc.KEY_CHANNEL: 0}])},
         True,
+        list,
     )
     """Command GET with indexed dicts in a list returns the states requested."""
     LIST_IDX_DATA_STRICT = (
@@ -542,12 +551,13 @@ class PayloadType(_PayloadType, enum.Enum):
             )
         },
         True,
+        list,
     )
     """Command GET for *.LatestX (and maybe *.HistoryX) ns."""
     # Payload types for PUSH verb
-    PUSH = lambda *args: EMPTY_DICT, False
+    PUSH = lambda *args: EMPTY_DICT, False, dict
     """Namespace supports async PUSH of the state."""
-    PUSH_QUERY = lambda *args: EMPTY_DICT, False
+    PUSH_QUERY = lambda *args: EMPTY_DICT, False, dict
     """Namespace supports PUSH by client triggering (i.e. client query with method PUSH and EMPTY payload)."""
 
 

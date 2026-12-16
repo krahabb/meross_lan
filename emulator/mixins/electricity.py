@@ -81,7 +81,7 @@ class ElectricityXMixin(Emulator if TYPE_CHECKING else object):
     def __init__(self, descriptor: "EmulatorDescriptor", **kwargs):
         super().__init__(descriptor, **kwargs)
 
-        self.payload_electricityx = self.update_namespace_state(
+        self.payload_electricityx = self.init_namespace_state(
             mn.Appliance_Control_ElectricityX,
             Emulator.NSDefaultMode.MixOut,
             [
@@ -142,7 +142,7 @@ class ConsumptionHMixin(Emulator if TYPE_CHECKING else object):
     def __init__(self, descriptor: "EmulatorDescriptor", **kwargs):
         super().__init__(descriptor, **kwargs)
 
-        self.update_namespace_state(
+        self.init_namespace_state(
             mn.Appliance_Control_ConsumptionH,
             Emulator.NSDefaultMode.MixOut,
             [

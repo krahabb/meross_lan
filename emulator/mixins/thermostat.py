@@ -5,10 +5,7 @@ from random import randint
 from typing import TYPE_CHECKING, override
 
 from custom_components.meross_lan.helpers import clamp
-from custom_components.meross_lan.merossclient import (
-    get_element_by_key,
-    update_dict_strict_by_index,
-)
+from custom_components.meross_lan.merossclient import get_element_by_key
 from custom_components.meross_lan.merossclient.protocol.namespaces import (
     thermostat as mn_t,
 )
@@ -119,14 +116,14 @@ class ThermostatMixin(Emulator if TYPE_CHECKING else object):
         ability = descriptor.ability
         ns = mn_t.Appliance_Control_Thermostat_Calibration
         if ns in ability:
-            self.update_namespace_state(
+            self.init_namespace_state(
                 ns,
                 Emulator.NSDefaultMode.MixOut,
                 self.MAP_DEVICE[_type][1],
             )
         ns = mn_t.Appliance_Control_Thermostat_DeadZone
         if ns in ability:
-            self.update_namespace_state(
+            self.init_namespace_state(
                 ns,
                 Emulator.NSDefaultMode.MixOut,
                 {
@@ -138,7 +135,7 @@ class ThermostatMixin(Emulator if TYPE_CHECKING else object):
             )
         ns = mn_t.Appliance_Control_Thermostat_Frost
         if ns in ability:
-            self.update_namespace_state(
+            self.init_namespace_state(
                 ns,
                 Emulator.NSDefaultMode.MixOut,
                 {
@@ -152,7 +149,7 @@ class ThermostatMixin(Emulator if TYPE_CHECKING else object):
             )
         ns = mn_t.Appliance_Control_Thermostat_Overheat
         if ns in ability:
-            self.update_namespace_state(
+            self.init_namespace_state(
                 ns,
                 Emulator.NSDefaultMode.MixOut,
                 {
@@ -299,43 +296,23 @@ class ThermostatMixin(Emulator if TYPE_CHECKING else object):
             case _:
                 raise Exception(f"unsupported request method {method}")
 
-    def _SET_Appliance_Control_TempUnit(self, header, payload):
-        ns = mn.Appliance_Control_TempUnit
-        p_channel_state_list = self.namespaces[ns][ns.key]
-        for p_channel in payload[ns.key]:
-            p_channel_state = update_dict_strict_by_index(
-                p_channel_state_list, p_channel
-            )
-        return mc.METHOD_SETACK, {ns.key: p_channel_state_list}
-
-    def _SET_Appliance_Control_Thermostat_Mode(self, header, payload):
-        p_digest_thermostat = self.descriptor.digest[mc.KEY_THERMOSTAT]
-        p_digest_mode_list = p_digest_thermostat[mc.KEY_MODE]
-        for p_mode in payload[mc.KEY_MODE]:
-            p_digest_mode = update_dict_strict_by_index(p_digest_mode_list, p_mode)
-            self._update_Mode(p_digest_mode)
-
+    def _SET_Appliance_Control_Thermostat_Mode(self, header, payload: "mt_t.Mode"):
+        ns = mn_t.Appliance_Control_Thermostat_Mode
+        p_mode, _ = self.update_namespace_state(ns, payload[ns.key][0])
+        self._update_Mode(p_mode)
         return mc.METHOD_SETACK, {}
 
-    def _SET_Appliance_Control_Thermostat_ModeB(self, header, payload):
-        p_digest_modeb_list = self.descriptor.digest[mc.KEY_THERMOSTAT][mc.KEY_MODEB]
-        for p_modeb in payload[mc.KEY_MODEB]:
-            p_digest_modeb = update_dict_strict_by_index(p_digest_modeb_list, p_modeb)
-            self._update_ModeB(p_digest_modeb)
-        # WARNING: returning only the last element of the loop (usually just 1 item per device tho)
-        return mc.METHOD_SETACK, {mc.KEY_MODEB: [p_digest_modeb]}
+    def _SET_Appliance_Control_Thermostat_ModeB(self, header, payload: "mt_t.ModeB"):
+        ns = mn_t.Appliance_Control_Thermostat_ModeB
+        p_mode, _ = self.update_namespace_state(ns, payload[ns.key][0])
+        self._update_ModeB(p_mode)
+        return mc.METHOD_SETACK, {ns.key: [p_mode]}
 
-    def _SET_Appliance_Control_Thermostat_ModeC(self, header, payload):
+    def _SET_Appliance_Control_Thermostat_ModeC(self, header, payload: "mt_t.ModeC"):
         ns = mn_t.Appliance_Control_Thermostat_ModeC
-        p_digest_modec_list = self.namespaces[ns][ns.key]
-        for p_modec in payload[ns.key]:
-            p_digest_modec: "mt_t.ModeC_C" = update_dict_strict_by_index(
-                p_digest_modec_list, p_modec
-            )
-            self._update_ModeC(p_digest_modec)
-
-        # WARNING: returning only the last element of the loop (usually just 1 item per device tho)
-        return mc.METHOD_SETACK, {ns.key: [p_digest_modec]}
+        p_mode, _ = self.update_namespace_state(ns, payload[ns.key][0])
+        self._update_ModeC(p_mode)
+        return mc.METHOD_SETACK, {ns.key: [p_mode]}
 
     def _update_Mode(self, p_mode: "mt_t.Mode_C"):
         try:

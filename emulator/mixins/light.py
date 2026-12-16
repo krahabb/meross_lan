@@ -2,10 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from custom_components.meross_lan.merossclient import (
-    get_element_by_key,
-    update_dict_strict,
-)
+from custom_components.meross_lan.merossclient import get_element_by_key
 from custom_components.meross_lan.merossclient.protocol import (
     const as mc,
     namespaces as mn,
@@ -27,60 +24,56 @@ class LightMixin(Emulator if TYPE_CHECKING else object):
     def __init__(self, descriptor: "EmulatorDescriptor", **kwargs):
         super().__init__(descriptor, **kwargs)
 
-        self.light_state: "mt.control.Light" = self.namespaces[
-            mn.Appliance_Control_Light
-        ][mn.Appliance_Control_Light.key]
-        self._light_onoff = mc.KEY_ONOFF in self.light_state
+        self._light_onoff = (
+            mc.KEY_ONOFF
+            in self.namespaces[mn.Appliance_Control_Light][
+                mn.Appliance_Control_Light.key
+            ]
+        )
 
         try:
             get_element_by_key(
                 descriptor.digest[mc.KEY_TOGGLEX],
-                descriptor.digest[mc.KEY_LIGHT],
+                descriptor.digest[mc.KEY_LIGHT][mc.KEY_CHANNEL],
             )
             # use TOGGLEX to (auto) switch
             self._togglex_switch = True
             # True: auto-switch - False: need TOGGLEX to switch
             self._togglex_auto = False
-            assert not self._light_onoff
         except:
             self._togglex_switch = False
             self._togglex_auto = None
 
-        assert self._light_onoff != self._togglex_switch
+        assert self._light_onoff or self._togglex_switch
 
     def _SET_Appliance_Control_Light(self, header, payload):
         # need to override basic handler since lights turning on/off is tricky between
         # various firmwares: some supports onoff in light payload some use the togglex
         light_request: "mt.control.Light" = payload[mc.KEY_LIGHT]
-        light_state = self.light_state
-        channel = light_request[mc.KEY_CHANNEL]
-        if channel != light_state[mc.KEY_CHANNEL]:
-            raise Exception("wrong request channel")
         if self._light_onoff != (mc.KEY_ONOFF in light_request):
             raise Exception("'onoff' key mismatch in payload")
-        update_dict_strict(light_state, light_request)
-        if self.mqtt_connected:
-            # publish even if it didn't change..not harming anyway
-            self.mqtt_publish_push_ns(mn.Appliance_Control_Light, light_state)
-
+        self.update_namespace_state(mn.Appliance_Control_Light, light_request)
         # generally speaking set_light always turns on, unless the payload carries onoff = 0 and
         # the device is not using togglex
         if self._togglex_switch:
 
-            def _update_togglex(onoff):
-                p_digest_togglex = self.descriptor.digest[mc.KEY_TOGGLEX][channel]
-                if p_digest_togglex[mc.KEY_ONOFF] != onoff:
-                    p_digest_togglex[mc.KEY_ONOFF] = onoff
-                    if self.mqtt_connected:
-                        self.mqtt_publish_push_ns(
-                            mn.Appliance_Control_ToggleX, p_digest_togglex
-                        )
-
-            if mc.KEY_ONOFF in light_state:
-                _update_togglex(light_state[mc.KEY_ONOFF])
+            if self._light_onoff:
+                self.update_namespace_state(
+                    mn.Appliance_Control_ToggleX,
+                    {
+                        mc.KEY_CHANNEL: light_request[mc.KEY_CHANNEL],
+                        mc.KEY_ONOFF: light_request[mc.KEY_ONOFF],  # type: ignore
+                    },
+                )
             else:
                 if self._togglex_auto:
-                    _update_togglex(1)
+                    self.update_namespace_state(
+                        mn.Appliance_Control_ToggleX,
+                        {
+                            mc.KEY_CHANNEL: light_request[mc.KEY_CHANNEL],
+                            mc.KEY_ONOFF: 1,
+                        },
+                    )
 
         return mc.METHOD_SETACK, {}
 

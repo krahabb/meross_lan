@@ -1,11 +1,6 @@
 from random import randint
 from typing import TYPE_CHECKING
 
-from custom_components.meross_lan.merossclient import (
-    get_element_by_key,
-    update_dict_strict_by_index,
-)
-
 from . import Emulator, mc, mn
 
 if TYPE_CHECKING:
@@ -30,7 +25,7 @@ class FanMixin(Emulator if TYPE_CHECKING else object):
 
         if mc.KEY_FAN not in descriptor.digest:
             # map100
-            self.update_namespace_state(
+            self.init_namespace_state(
                 mn.Appliance_Control_Fan,
                 Emulator.NSDefaultMode.MixOut,
                 {mc.KEY_CHANNEL: 0, mc.KEY_SPEED: 0, mc.KEY_MAXSPEED: 4},
@@ -55,27 +50,26 @@ class FanMixin(Emulator if TYPE_CHECKING else object):
         for p_channel_request in payload[mc.KEY_FAN]:
             # Ensure we're mapping to the fan channel (2 on mfc100)
             channel = p_channel_request[mc.KEY_CHANNEL]
-            p_fan = self.get_namespace_state(mn.Appliance_Control_Fan, channel)
-            speed = p_channel_request[mc.KEY_SPEED]
-            if speed < 1:
-                speed = 1
-            if p_fan[mc.KEY_SPEED] != speed:
-                p_fan[mc.KEY_SPEED] = speed
-                if self.mqtt_connected:
-                    self.mqtt_publish_push_ns(mn.Appliance_Control_Fan, p_fan)
-
-            p_togglex = self.get_namespace_state(mn.Appliance_Control_ToggleX, channel)
-            if p_togglex[mc.KEY_ONOFF] != 1:
-                p_togglex[mc.KEY_ONOFF] = 1
-                if self.mqtt_connected:
-                    self.mqtt_publish_push_ns(mn.Appliance_Control_ToggleX, p_togglex)
-
-            # Update also main toggle state
-            p_togglex = self.get_namespace_state(mn.Appliance_Control_ToggleX, 0)
-            if p_togglex[mc.KEY_ONOFF] != 1:
-                p_togglex[mc.KEY_ONOFF] = 1
-                if self.mqtt_connected:
-                    self.mqtt_publish_push_ns(mn.Appliance_Control_ToggleX, p_togglex)
+            if p_channel_request[mc.KEY_SPEED] < 1:
+                p_channel_request[mc.KEY_SPEED] = 1
+            self.update_namespace_state(mn.Appliance_Control_Fan, p_channel_request)
+            # Auto toggle on
+            self.update_namespace_state(
+                mn.Appliance_Control_ToggleX,
+                {
+                    mc.KEY_CHANNEL: channel,
+                    mc.KEY_ONOFF: 1,
+                },
+            )
+            if channel != 0:
+                # Update also main toggle state in mfc100 (TODO: install an automation to manage ToggleXes)
+                self.update_namespace_state(
+                    mn.Appliance_Control_ToggleX,
+                    {
+                        mc.KEY_CHANNEL: 0,
+                        mc.KEY_ONOFF: 1,
+                    },
+                )
 
             return mc.METHOD_SETACK, {}
 
@@ -86,17 +80,14 @@ class FanMixin(Emulator if TYPE_CHECKING else object):
         for p_channel_request in payload[mc.KEY_CONFIG]:
             max_speed = p_channel_request[mc.KEY_MAXSPEED]
             if max_speed in (3, 4):
-                update_dict_strict_by_index(
-                    self.namespaces[mn.Appliance_Control_Fan_Config][mc.KEY_CONFIG],
-                    p_channel_request,
+                _, p_changed = self.update_namespace_state(
+                    mn.Appliance_Control_Fan_Config, p_channel_request
                 )
-                p_fan = self.get_namespace_state(
-                    mn.Appliance_Control_Fan, p_channel_request[mc.KEY_CHANNEL]
-                )
-                if p_fan[mc.KEY_MAXSPEED] != max_speed:
-                    p_fan[mc.KEY_MAXSPEED] = max_speed
-                    if self.mqtt_connected:
-                        self.mqtt_publish_push_ns(mn.Appliance_Control_Fan, p_fan)
+                if p_changed:
+                    # This would (or should actually) just merge 'maxSpeed'
+                    self.update_namespace_state(
+                        mn.Appliance_Control_Fan, p_channel_request
+                    )
                 return mc.METHOD_SETACK, {}
             break
 

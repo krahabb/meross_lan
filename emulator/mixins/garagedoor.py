@@ -6,8 +6,6 @@ from typing import TYPE_CHECKING
 
 from custom_components.meross_lan.merossclient import (
     get_element_by_key,
-    update_dict_strict,
-    update_dict_strict_by_index,
 )
 from custom_components.meross_lan.merossclient.protocol import (
     const as mc,
@@ -40,24 +38,20 @@ class GarageDoorMixin(Emulator if TYPE_CHECKING else object):
                     },
                 )
 
-    def _SET_Appliance_GarageDoor_Config(self, header, payload):
-        p_config = self.namespaces[mn.Appliance_GarageDoor_Config][mc.KEY_CONFIG]
-        update_dict_strict(p_config, payload[mc.KEY_CONFIG])
-        return mc.METHOD_SETACK, {}
-
     def _SET_Appliance_GarageDoor_MultipleConfig(self, header, payload):
-        p_config: list = self.namespaces[mn.Appliance_GarageDoor_MultipleConfig][
-            mc.KEY_CONFIG
-        ]
-        p_channel_config = update_dict_strict_by_index(p_config, payload[mc.KEY_CONFIG])
-        p_channel_config[mc.KEY_TIMESTAMP] = self.epoch
-        if mc.KEY_DOORENABLE in p_channel_config:
-            p_channel_state = get_element_by_key(
-                self.descriptor.digest[mc.KEY_GARAGEDOOR], p_channel_config
+        p_channel_payload = payload[mc.KEY_CONFIG]
+        p_channel_payload[mc.KEY_TIMESTAMP] = self.epoch
+        p_state, p_changed = self.update_namespace_state(
+            mn.Appliance_GarageDoor_MultipleConfig, p_channel_payload
+        )
+        if mc.KEY_DOORENABLE in p_changed:
+            self.update_namespace_state(
+                mn.Appliance_GarageDoor_State,
+                {
+                    mc.KEY_CHANNEL: p_state[mc.KEY_CHANNEL],
+                    mc.KEY_DOORENABLE: p_state[mc.KEY_DOORENABLE],
+                },
             )
-            if mc.KEY_DOORENABLE in p_channel_state:
-                p_channel_state[mc.KEY_DOORENABLE] = p_channel_config[mc.KEY_DOORENABLE]
-
         return mc.METHOD_SETACK, {}
 
     def _GET_Appliance_GarageDoor_State(self, header, payload):
@@ -93,6 +87,10 @@ class GarageDoorMixin(Emulator if TYPE_CHECKING else object):
 
             def _state_update_callback():
                 p_channel_state[mc.KEY_OPEN] = request_open
+                if self.mqtt_connected:
+                    self.mqtt_publish_push_ns(
+                        mn.Appliance_GarageDoor_State, p_channel_state
+                    )
 
             asyncio.get_event_loop().call_later(
                 self.OPENDURATION if request_open else self.CLOSEDURATION,

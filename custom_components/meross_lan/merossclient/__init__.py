@@ -270,39 +270,47 @@ def get_element_by_index_safe[_T: "Mapping"](
             return p
 
 
-def update_dict_strict(dst_dict: "mt.JsonDict | Any", src_dict: "mt.JsonMapping"):
+def update_dict_strict[_T: "mt.JsonDict"](
+    dst_dict: _T, src_dict: "mt.JsonMapping"
+) -> _T:
     """Updates (merge) the dst_dict with values from src_dict checking
     their existence in dst_dict before applying. Used in emulators to update
     current state when receiving a SET payload. This is needed for testing so
     that we're sure the meross_lan client doesn't pollute the emulator device
     state with wrong or unexpected keys. TODO: we should also add a semantic
-    value check to ensure it is valid."""
-    for key, value in src_dict.items():
-        if key in dst_dict:
-            dst_value = dst_dict[key]
-            dst_type = type(dst_value)
-            if dst_type is type(value):
-                if dst_type is dict:
-                    update_dict_strict(dst_value, value)
-                else:
-                    dst_dict[key] = value
-
-
-def update_dict_strict_by_index[_T: "mt.JsonMapping"](
-    dst_lst: "Iterable[_T]", src_dict: _T, index_type=mn.IndexType.channel
-) -> _T:
+    value check to ensure it is valid.
+    Returns a dict with the old key values in dst_dict if changed (empty means no update).
     """
-    Much like get_element_by_key scans the dst list looking for the first item matching
-    the key value to the corresponding one in src_dict. Usually looking for the matching
-    channel payload inside list payloads. Before returning, merges the src_dict into
-    the matched dst_dict
+    changed: _T = {}  # type: ignore
+    for key in src_dict.keys() & dst_dict.keys():
+        src_value = src_dict[key]
+        dst_value = dst_dict[key]
+        dst_type = type(dst_value)
+        if dst_type is type(src_value):
+            if dst_type is dict:
+                if _inner_changed := update_dict_strict(dst_value, src_value):
+                    changed[key] = _inner_changed
+            elif dst_value != src_value:
+                changed[key] = dst_value
+                dst_dict[key] = src_value
+    return changed
+
+
+def update_dict_strict_by_index[_T: "mt.JsonDict"](
+    dst: "_T | list[_T]", src_dict: _T, index_type=mn.IndexType.channel
+) -> tuple[_T, _T]:
+    """
+    Much like 'get_element_by_key' matches the indexed dict inside dst (or dst itself).
+    Usually looking for the matching channel dict inside a dicts list. Before returning,
+    merges the src_dict into the matched dst_dict.
+    Returns both the updated dst dict and the 'changed' dict with
+    previous key values (see 'update_dict_strict').
     """
     index = index_type.index(src_dict)
-    for dst_dict in dst_lst:
+    for dst_dict in extract_dict_payloads(dst):
         if index.matches(dst_dict):
-            update_dict_strict(dst_dict, src_dict)
-            return dst_dict
-    raise KeyError(f"No match for index '{index_type}' on '{src_dict}' in {dst_lst}")
+            return dst_dict, update_dict_strict(dst_dict, src_dict)
+    raise KeyError(f"No match for index '{index_type}' on '{src_dict}' in {dst}")
 
 
 def extract_dict_payloads[_T](payload: "_T | Sequence[_T]") -> "Iterable[_T]":
