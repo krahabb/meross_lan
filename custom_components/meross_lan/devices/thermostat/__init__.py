@@ -274,7 +274,7 @@ class MtsWindowOpened(PrecreatingMappingParser):
     """Appliance.Control.Thermostat.WindowOpened:
     {"windowOpened": [{"channel": 0, "status": 0, "detect": 1, "lmTime": 1794077090}]}
     - status: window open state
-    - detect (mts215b): open window detection enabled
+    - detect: open window detection enabled (mts200, mts200b, mts215b)
     """
 
     class StatusBinarySensor(BinarySensorParser):

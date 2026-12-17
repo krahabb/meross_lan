@@ -44,6 +44,7 @@ class EntityTest(ToggleEntityComponentTest):
             switch.SwitchParser
         ],  # optional enabler
         mn_t.Appliance_Control_Thermostat_SummerMode: [mts.MtsSummerMode],
+        mn_t.Appliance_Control_Thermostat_WindowOpened: [switch.SwitchParser],  # detect
         mn.Appliance_Control_Toggle: [switch.Toggle],
         mn.Appliance_GarageDoor_Config: [
             gd.GarageConfigSwitch,  # buzzerEnable

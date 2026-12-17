@@ -1,6 +1,6 @@
 from homeassistant.components import sensor as haec
 
-from custom_components.meross_lan.devices import misc, ms600, mss
+from custom_components.meross_lan.devices import misc, ms600, mss, system_debug
 from custom_components.meross_lan.devices.hub import ms
 from custom_components.meross_lan.merossclient.protocol import (
     const as mc,
@@ -89,6 +89,14 @@ class EntityTest(EntityComponentTest):
         mn.Appliance_Control_Sensor_Latest: [
             misc.Mts200HumiSensor
         ],  # mts200 (some models)
+        mn.Appliance_System_Debug: [
+            system_debug.UptimeSensor,
+            system_debug.SystemDebugSensor,  # network.rssi
+            system_debug.SystemDebugSensor,  # network.channel
+            system_debug.SystemDebugSensor,  # network.wifiDisconnectCount
+            system_debug.SystemDebugSensor,  # cloud.sysDisconnectCount
+            system_debug.SystemDebugSensor,  # system.memFree
+        ],
         mn.Appliance_System_Runtime: [SignalStrengthSensor],
     }
 
