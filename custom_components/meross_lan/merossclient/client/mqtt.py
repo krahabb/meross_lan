@@ -1,7 +1,6 @@
 from abc import abstractmethod
 import asyncio
 from collections import deque
-from contextlib import AbstractContextManager
 import random
 import ssl
 import string
@@ -212,6 +211,8 @@ class AbstractMQTTConnection(AbstractClient):
                 if self.is_connected:
                     if isinstance(e.cause, TimeoutError):
                         self._timedout(request)
+                    elif isinstance(e.cause, MQTTRateLimitExceeded):
+                        pass
                     else:
                         self.on_disconnect()
                 raise MerossTransportError(self, request=request) from e
