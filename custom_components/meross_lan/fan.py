@@ -68,44 +68,63 @@ class Fan(ToggleXParser, fan.FanEntity):
     # interface: fan.FanEntity
     @override
     async def async_set_percentage(self, percentage: int):
-        if not percentage and self.handler_togglex:
-            await self.handler_togglex.async_set(self.index | {mc.KEY_ONOFF: 0})
+        if self.handler_togglex:
+            if percentage:
+                speed = round(percentage * self.speed_count / 100)
+                await self.async_request_payload({mc.KEY_SPEED: speed})
+                self.is_on = True
+                self.ns_value[mc.KEY_SPEED] = speed
+            else:
+                await self.handler_togglex.async_set(self.index | {mc.KEY_ONOFF: 0})
+                self.is_on = False
+                # When applying 'percentage == 0' on mfc100 and the likes this state would be transient and
+                # updated as soon as a new Fan payload gets parsed since 'speed == 0' should
+                # never be advertised. We need nevertheless to force 'percentage' to 0 here since
+                # our test framework generally expect this and it would be 'strange' to catch the exception.
+                self.ns_value[mc.KEY_SPEED] = 0
+            self.percentage = percentage
+            self.flush_state()
+            self.schedule_callback(self.REFRESH_DELAY, self.__async_refresh)
         else:
-            await self.async_request_payload(
-                {mc.KEY_SPEED: round(percentage * self.speed_count / 100)}
+            await self.async_request_parse_ex(
+                {mc.KEY_SPEED: (round(percentage * self.speed_count / 100))}
             )
-        self.percentage = percentage
-        self.is_on = bool(percentage)
-        self.flush_state()
-        self.schedule_callback(self.REFRESH_DELAY, self.__async_refresh)
 
     @override
     async def async_turn_on(
         self, percentage: int | None = None, preset_mode: str | None = None, **kwargs
     ):
-        if percentage:
-            # should auto turn on at least on mfc100
-            await self.async_request_payload(
-                {mc.KEY_SPEED: round(percentage * self.speed_count / 100)}
-            )
-            self.percentage = percentage
-        else:
-            if self.handler_togglex:
-                await self.handler_togglex.async_set(self.index | {mc.KEY_ONOFF: 1})
+        if self.handler_togglex:
+            if percentage:
+                # We'll manually handle flush_state since we eventually have to
+                # take care of auto turn on
+                speed = round(percentage * self.speed_count / 100)
+                await self.async_request_payload({mc.KEY_SPEED: speed})
+                self.percentage = percentage
+                self.ns_value[mc.KEY_SPEED] = speed
+                self.is_on = True
+                self.flush_state()
             else:
-                await self.async_request_payload({mc.KEY_SPEED: self._saved_speed})
-            self.percentage = round(self._saved_speed * 100 / self.speed_count)
-        self.is_on = True
-        self.flush_state()
-        self.schedule_callback(self.REFRESH_DELAY, self.__async_refresh)
+                await self.handler_togglex.async_set_parse({mc.KEY_ONOFF: 1}, self)
+            self.schedule_callback(self.REFRESH_DELAY, self.__async_refresh)
+        else:
+            await self.async_request_parse_ex(
+                {
+                    mc.KEY_SPEED: (
+                        round(percentage * self.speed_count / 100)
+                        if percentage
+                        else self._saved_speed
+                    )
+                }
+            )
 
     @override
     async def async_turn_off(self, **kwargs):
         if self.handler_togglex:
             await self.handler_togglex.async_set_parse({mc.KEY_ONOFF: 0}, self)
+            self.schedule_callback(self.REFRESH_DELAY, self.__async_refresh)
         else:
             await self.async_request_parse_ex({mc.KEY_SPEED: 0})
-        self.schedule_callback(self.REFRESH_DELAY, self.__async_refresh)
 
     @override
     def __call__(self, payload: "mt.control.Fan", /):
