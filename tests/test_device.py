@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 import logging
+from json import dumps as json_dumps, loads as json_loads
 
 import aiohttp
 from homeassistant.core import HomeAssistant
@@ -200,3 +201,76 @@ async def test_async_configure_timezone(request, hass: "HomeAssistant"):
             assert device.descriptor.timezone != tzname
             await device.async_configure_timezone(tzname)
             assert device.descriptor.timezone == tzname
+
+
+def _patch_emulator_reply_from(device_context: helpers.DeviceContext, from_: str):
+    """Make the emulator reply once with a forged 'from' header (and no 'uuid')."""
+    emulator = device_context.emulator
+    _handle = emulator.handle
+
+    def _handle_forged(data):
+        emulator.handle = _handle  # one shot
+        response = json_loads(_handle(data))
+        response[mc.KEY_HEADER][mc.KEY_FROM] = from_
+        response[mc.KEY_HEADER].pop(mc.KEY_UUID, None)
+        return json_dumps(response)
+
+    emulator.handle = _handle_forged
+
+
+async def test_http_reply_with_empty_uuid_is_transient(
+    request, hass: "HomeAssistant", caplog: pytest.LogCaptureFixture
+):
+    """
+    Some firmwares (mss310 fw 2.1.16) occasionally reply over HTTP with an empty
+    device identity ('from': '/appliance//publish'). This must not be treated as a
+    device mismatch and must not take the device offline (#788).
+    """
+    async with helpers.DeviceContext(
+        request,
+        hass,
+        mc.TYPE_MSS310,
+        data={mlc.CONF_PROTOCOL: Transport.HTTP.value},
+        auto_poll=True,
+    ) as device_context:
+        device = device_context.device
+        assert device.is_connected
+        _patch_emulator_reply_from(device_context, "/appliance//publish")
+        await device_context.async_poll_single()
+        assert device.is_connected
+        assert not [
+            record for record in caplog.records if "Wrong device" in record.getMessage()
+        ]
+        await device_context.async_poll_single()
+        assert device.is_connected
+
+
+async def test_http_uuid_mismatch_recovers(
+    request, hass: "HomeAssistant", caplog: pytest.LogCaptureFixture
+):
+    """
+    After a reply from a mismatching device over HTTP the device goes offline but
+    it must come back online as soon as the right device answers again (#788).
+    """
+    async with helpers.DeviceContext(
+        request,
+        hass,
+        mc.TYPE_MSS310,
+        data={mlc.CONF_PROTOCOL: Transport.HTTP.value},
+        auto_poll=True,
+    ) as device_context:
+        device = device_context.device
+        assert device.is_connected
+        _patch_emulator_reply_from(
+            device_context, "/appliance/0123456789abcdef0123456789abcdef/publish"
+        )
+        await device_context.async_poll_single()
+        assert not device.is_connected
+        assert not device.http.is_connected
+        await device_context.time_mock.async_tick(timedelta(seconds=60))
+        await device_context.time_mock.async_tick(timedelta(seconds=60))
+        assert device.is_connected
+        for record in [
+            record for record in caplog.records if "Wrong device" in record.getMessage()
+        ]:
+            caplog.records.remove(record)
