@@ -310,7 +310,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         _check_device_time_enabled: bool
         """Scheduled 'on-demand' device time check. This is only created when enable_device_time_check is called."""
 
-        device_entries_info: dict[int, dr.DeviceInfo]  # dynamic
+        _channels_device_info: dict[int, dr.DeviceInfo]  # dynamic
         profile: Final[MQTTProfile | None]
 
         # entities
@@ -622,7 +622,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
 
     __slots__ = device.Device._calc_slots(
         "conf_transport",
-        "device_entries_info",
+        "_channels_device_info",
         "device_timestamp",
         "device_timedelta",
         "_check_device_time_enabled",
@@ -682,13 +682,6 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             key=config_entry.data.get(mlc.CONF_KEY) or "",  # type: ignore[argument]
             descriptor=descriptor,  # type: ignore[argument],
         )
-        if descriptor.type.startswith(mc.TYPE_MFC100):
-            # This device presents various features on different channels
-            # but we prefer to show them as a single device and
-            # counter our general logic where each channel is a 'logical' device
-            self.device_entries_info = {
-                channel: self.device_info for channel in range(3)
-            }
         self.sensor_protocol = ProtocolSensor(None, self)
         PersistentButton(
             None,
@@ -881,10 +874,9 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             # or an entity for channel == 0
             return self.device_info
         try:
-            return self.device_entries_info[index_value]
+            return self._channels_device_info[index_value]
         except AttributeError:
-            # device_entries_info only built if needed
-            self.device_entries_info = {}
+            self._channels_device_info = {}
         except KeyError:
             pass
         # We expect index_value to be a channel number...
@@ -898,12 +890,12 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             build_device_info(
                 identifiers=identifiers,
                 manufacturer=mc.MANUFACTURER,
-                name=f"{self.device_entry.name} Channel {index_value}",
+                name=f"{self.display_name} Channel {index_value}",
                 model=self.device_entry.model,
             )
         )
         device_info = build_device_info(identifiers=identifiers)
-        self.device_entries_info[index_value] = device_info
+        self._channels_device_info[index_value] = device_info
         return device_info
 
     def get_or_create_child_device_entry(self, device_info: dr.DeviceInfo):
@@ -1681,12 +1673,15 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             newname = self.update_device_registry(
                 name=device_info.get(mc.KEY_DEVNAME) or self.descriptor.productname,
             ).get("name")
-            if hasattr(self, "device_entries_info"):
+            if hasattr(self, "_channels_device_info"):
                 device_info_channels = device_info.get("channels")
                 if device_info_channels or newname:
+                    if newname:
+                        # Use DeviceEntry.name_by_user when set
+                        newname = self.display_name
                     # need to update our channels device registry names too since
                     # they are based on the main device name
-                    for channel, device_entry_info in self.device_entries_info.items():
+                    for channel in self._channels_device_info.keys():
                         try:
                             channel_name = device_info_channels[channel].get(
                                 mc.KEY_DEVNAME
