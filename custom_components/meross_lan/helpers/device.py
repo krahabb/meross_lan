@@ -204,7 +204,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         @override
         def on_rx_raw(self, raw: bytes | bytearray, /) -> MerossMessage:
             try:
-                response = HttpClient.on_rx_raw(self, raw)
+                response = MerossResponse(raw.decode())
                 # add a sanity check here since we have some issues (#341)
                 # that might be related to misconfigured devices where the
                 # host address points to a different device than configured.
@@ -214,16 +214,34 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                 # we might end up with our configured host pointing to a different device
                 # and this might (likely) be another Meross with the same key
                 # so it could rightly respond here. This shouldnt happen over MQTT
-                # since the device.id is being taken care of by the routing mechanism
-                if self.device.id != response.uuid:
+                # since the device.id is being taken care of by the routing mechanism.
+                # The check is done before AbstractClient.on_rx so that a rejected reply
+                # doesn't change the client connection state (#788).
+                if self.device.id != (response_uuid := response.uuid):
+                    if not response_uuid:
+                        # Some firmwares (seen on mss310 fw 2.1.16) occasionally reply with
+                        # an empty identity in the header ('from': '/appliance//publish').
+                        # This is a transient glitch, not a different device at this address,
+                        # so we just drop the reply as a transport error and let the next
+                        # poll go on (#788).
+                        raise MerossTransportError(
+                            self,
+                            "Reply carrying no device uuid",
+                            request=self.last_tx_message,
+                        )
                     # TODO: clarify the log explaining about ip stealing due to DHCP or so..
                     # also, we could try automatically fix this by inspecting configured devices and fixing
                     # configuration or issue a repair..
-                    self.device._process_uuid_mismatch(response.uuid, None)
+                    # Disconnect the client too (not only the device): this way, as soon as
+                    # the right device answers again at this address, AbstractClient.on_rx
+                    # goes through on_connect and the device is brought back online (#788).
+                    if self.is_connected:
+                        self.on_disconnect()
+                    self.device._process_uuid_mismatch(response_uuid, None)
                     raise MerossError(
-                        f"Device UUID mismatch over HTTP (expected:{self.device.id} got:{response.uuid})"
+                        f"Device UUID mismatch over HTTP (expected:{self.device.id} got:{response_uuid})"
                     )
-                return response
+                return self.on_rx(response)
             except JSONDecodeError as jsonerror:
                 # this could happen when the response carries a truncated payload
                 # and might be due to an 'hard' limit in the capacity of the
