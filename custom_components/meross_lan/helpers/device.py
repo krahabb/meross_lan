@@ -205,24 +205,6 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         def on_rx_raw(self, raw: bytes | bytearray, /) -> MerossMessage:
             try:
                 response = MerossResponse(raw.decode())
-                # Check the identity of the sender before handing the message to
-                # the client pipeline (AbstractClient.on_rx) so that a rejected reply
-                # doesn't change the client connection state.
-                try:
-                    response_uuid = response.uuid
-                except (KeyError, AttributeError):
-                    response_uuid = None
-                if not response_uuid:
-                    # Some firmwares (seen on mss310 fw 2.1.16) occasionally reply with
-                    # an empty identity in the header ('from': '/appliance//publish').
-                    # This is a transient glitch, not a different device at this address,
-                    # so we just drop the reply as a transport error and let the next
-                    # poll go on (#788).
-                    raise MerossTransportError(
-                        self,
-                        "Reply carrying no device uuid",
-                        request=self.last_tx_message,
-                    )
                 # add a sanity check here since we have some issues (#341)
                 # that might be related to misconfigured devices where the
                 # host address points to a different device than configured.
@@ -232,8 +214,21 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                 # we might end up with our configured host pointing to a different device
                 # and this might (likely) be another Meross with the same key
                 # so it could rightly respond here. This shouldnt happen over MQTT
-                # since the device.id is being taken care of by the routing mechanism
-                if self.device.id != response_uuid:
+                # since the device.id is being taken care of by the routing mechanism.
+                # The check is done before AbstractClient.on_rx so that a rejected reply
+                # doesn't change the client connection state (#788).
+                if self.device.id != (response_uuid := response.uuid):
+                    if not response_uuid:
+                        # Some firmwares (seen on mss310 fw 2.1.16) occasionally reply with
+                        # an empty identity in the header ('from': '/appliance//publish').
+                        # This is a transient glitch, not a different device at this address,
+                        # so we just drop the reply as a transport error and let the next
+                        # poll go on (#788).
+                        raise MerossTransportError(
+                            self,
+                            "Reply carrying no device uuid",
+                            request=self.last_tx_message,
+                        )
                     # TODO: clarify the log explaining about ip stealing due to DHCP or so..
                     # also, we could try automatically fix this by inspecting configured devices and fixing
                     # configuration or issue a repair..
