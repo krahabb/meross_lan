@@ -641,21 +641,24 @@ class Device(PhysicalDevice):
                 # (i.e. an unsolicited message for a not yet managed namespace) and this would
                 # raise 'RuntimeError: dictionary changed size during iteration'. Newly added
                 # handlers will be polled in the next cycle.
-                for nh in tuple(self.ns_handlers.values()):
-                    if nh.polling_strategy and not nh.digest:
-                        try:
-                            await nh.polling_strategy(nh)
-                        except Exception as e:
-                            if self.is_connected:
-                                self.log_exception(
-                                    self.WARNING,
-                                    e,
-                                    "%s for %s",
-                                    nh.polling_strategy.__name__,
-                                    nh.id,
-                                )
-                            else:
-                                raise
+                for nh, polling_strategy in tuple(
+                    (nh, nh.polling_strategy(nh))
+                    for nh in self.ns_handlers.values()
+                    if not nh.digest and nh.polling_strategy
+                ):
+                    try:
+                        await polling_strategy
+                    except Exception as e:
+                        if self.is_connected:
+                            self.log_exception(
+                                self.WARNING,
+                                e,
+                                "%s for %s",
+                                polling_strategy.__name__,
+                                nh.id,
+                            )
+                        else:
+                            raise
 
                 if self._multiple_requests:
                     await self.async_poll_flush()

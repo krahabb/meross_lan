@@ -685,7 +685,7 @@ class NamespaceHandler(logging.Loggable):
         if (
             ((mqtt := self.parent.mqtt) and mqtt.is_connected)
             and self.last_poll_epoch
-            and (self.id.payload_psh or self.last_rx_push)
+            and (self.id.has_psh or self.last_rx_push)
         ):
             # on MQTT no need for updates since they're being PUSHed
             return
@@ -740,9 +740,11 @@ class NamespaceHandler(logging.Loggable):
         response buffer in one go and avoid all of this mess.
         """
         device = self.parent
-        if (device.mqtt and device.mqtt.is_connected and self.next_poll_epoch) or (
+        if (device.mqtt and device.mqtt.is_connected and self.last_poll_epoch) or (
             device.polling_epoch < self.next_poll_epoch
         ):
+            # BEWARE: we don't check for ns push support since this is strictly used for
+            # namespaces which are known to carry data normally pushed (hub subdevice state)
             return
 
         payload_item_size = self.id.payload_item_size
@@ -836,17 +838,8 @@ class NamespaceHandler(logging.Loggable):
         equivalent queries for the state carried in digest. (If the device doesn't support
         NS_MULTIPLE, it will likely do more queries though but this is unlikely)
         """
-        device = self.parent
-        if device.mqtt and device.mqtt.is_connected:
-            # on MQTT no need for updates since they're being PUSHed
-            if not self.last_poll_epoch:
-                # just when onlining...
-                await self.async_poll_queue()
-            return
-
-        # here we're missing PUSHed updates so we have to poll...
-        if device.polling_epoch >= self.next_poll_epoch:
-            # at start or periodically ask for NS_ALL..plain
+        if self.parent.polling_epoch >= self.next_poll_epoch:
+            # periodically ask for NS_ALL..plain
             await self.async_poll_queue()
             return
 
@@ -860,9 +853,12 @@ class NamespaceHandler(logging.Loggable):
         # Appliance.Control.ToggleX for covers (data maybe provided but useless since the
         # ToggleX doesn't look like providing any info)
         # - resulting request being bulkier than using ns_all
-        for nh in device.ns_handlers.values():
-            if nh.digest and nh.polling_strategy and nh.parsers:
-                await nh.polling_strategy(nh)
+        for polling_strategy in tuple(
+            nh.polling_strategy(nh)
+            for nh in self.parent.ns_handlers.values()
+            if nh.digest and nh.polling_strategy and nh.parsers
+        ):
+            await polling_strategy
 
     async def async_poll_queue(self, /):
         """Forwards the polling request to the device. This is invoked by the device polling loop

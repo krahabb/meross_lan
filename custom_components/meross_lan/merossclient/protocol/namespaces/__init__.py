@@ -492,9 +492,6 @@ class _PayloadType:
     def build_get(self, ns: "Namespace", /, *idxs: IndexValue) -> "MerossRequestType":
         return ns, mc.METHOD_GET, self.build(ns, *idxs)
 
-    def __bool__(self):
-        return self.build is not PayloadType._build_unsupported
-
 
 class PayloadType(_PayloadType, enum.Enum):
     """Depicts the payload structure in namespace queries."""

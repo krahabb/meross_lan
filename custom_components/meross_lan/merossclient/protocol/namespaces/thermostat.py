@@ -77,7 +77,7 @@ Appliance_Control_Thermostat_SummerMode = mn.ns(
     "Appliance.Control.Thermostat.SummerMode",
     mc.KEY_SUMMERMODE,
     22,
-    mn.GSP_LIS_C,
+    mn.GS_LIS_C,
     mn.DIG,
     mn.C_CFG,
 )
