@@ -113,6 +113,7 @@ from . import (
     config,
     control,
     diffuser,
+    fan,
     garagedoor,
     hub,
     mcu,

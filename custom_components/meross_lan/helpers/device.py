@@ -416,6 +416,9 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         ),
         mn.Appliance_Control_Fan: NamespaceHandler.Factory(".fan.Fan"),
         mn.Appliance_Control_Fan_Config: NamespaceHandler.Factory(".fan.Fan_Config"),
+        mn.Appliance_Control_Fan_BtnConfig: NamespaceHandler.Factory(
+            ".fan.Fan_BtnConfig"
+        ),
         mn.Appliance_Control_FilterMaintenance: NamespaceHandler.Factory(
             ".sensor.FilterMaintenanceSensor"
         ),

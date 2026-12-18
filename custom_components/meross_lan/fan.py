@@ -3,8 +3,10 @@ from typing import TYPE_CHECKING, override
 from homeassistant.components import fan
 
 from .helpers.entity import ToggleXParser
+from .merossclient.device.handler import MappingParser
 from .merossclient.protocol import const as mc
 from .number import NumberParser
+from .select import SelectParser
 from .switch import SwitchParser
 
 if TYPE_CHECKING:
@@ -23,7 +25,7 @@ class Fan(ToggleXParser, fan.FanEntity):
 
     if TYPE_CHECKING:
         REFRESH_DELAY: Final
-        ns_value: mt.control.Fan
+        ns_value: mt.fan.Fan
         _saved_speed: int
         """For Fan entities not backed by togglex (unseen tbh) this saves the
         last 'active' speed value before turning off the fan."""
@@ -127,7 +129,7 @@ class Fan(ToggleXParser, fan.FanEntity):
             await self.async_request_parse_ex({mc.KEY_SPEED: 0})
 
     @override
-    def __call__(self, payload: "mt.control.Fan", /):
+    def __call__(self, payload: "mt.fan.Fan", /):
         """payload = {"channel": 0, "speed": 3, "maxSpeed": 4}"""
         if self.ns_value != payload:
             self.ns_value = payload
@@ -169,6 +171,47 @@ class Fan_Config(NumberParser):
     _attr_native_step = 1
 
     _attr_name = "Speed count"  # TODO: move to strings.json
+
+
+class Fan_BtnConfig(MappingParser):
+    """
+    Parser for Appliance.Control.Fan.BtnConfig.
+    Expected payload:
+    {
+      "config": [
+        { "channel": 0, "powerBtn": { "type": 1 } },
+        { "channel": 1, "controlBtn": { "onoffType": 1, "levelType": 2 } },
+        { "channel": 2, "controlBtn": { "onoffType": 1, "levelType": 2 } }
+      ]
+    }
+    The entities 'layout' will be (unique_id: type(channel)):
+    0_appliance_control_fan_btnconfig__powerBtn_type: SelectParser(index=0)
+    1_appliance_control_fan_btnconfig__controlBtn_onoffType: SelectParser(index=1)
+    1_appliance_control_fan_btnconfig__controlBtn_levelType: SelectParser(index=1)
+    2_appliance_control_fan_btnconfig__controlBtn_onoffType: SelectParser(index=2)
+    2_appliance_control_fan_btnconfig__controlBtn_levelType: SelectParser(index=2)
+    """
+
+    HANDLER_CHANNELS = (0, 1, 2)
+
+    # TODO: setup translations for states/names
+    __CONTROLBTN_DEF = SelectParser.DEF(
+        options_map={
+            1: "single_press",
+            2: "double_press",
+            3: "long_press",
+        }
+    )
+
+    _INIT_parser_defs = {
+        mc.KEY_POWERBTN: {
+            mc.KEY_TYPE: SelectParser.DEF(options_map={1: "all", 2: "restore"}),
+        },
+        mc.KEY_CONTROLBTN: {
+            mc.KEY_ONOFFTYPE: __CONTROLBTN_DEF,
+            mc.KEY_LEVELTYPE: __CONTROLBTN_DEF,
+        },
+    }
 
 
 class PowerRetention(SwitchParser):

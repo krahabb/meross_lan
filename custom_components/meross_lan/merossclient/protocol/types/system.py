@@ -8,6 +8,7 @@ from . import (
     TypedDict,
     control,
     diffuser,
+    fan,
     garagedoor,
     hub,
     thermostat,
@@ -144,7 +145,7 @@ All_Digest = TypedDict(
     "All_Digest",
     {
         "diffuser": diffuser.Digest,
-        "fan": list[control.Fan],
+        "fan": list[fan.Fan],
         "garageDoor": list[garagedoor.State],
         "hub": hub.Digest,
         "thermostat": thermostat.Digest,

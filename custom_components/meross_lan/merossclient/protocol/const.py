@@ -276,6 +276,11 @@ KEY_LEDMODE = "LedMode"
 KEY_MINIMUM = "minimum"
 KEY_MAXMUM = "maxmum"
 KEY_LIGHTUP = "lightUp"
+# Appliance.Control.Fan.BtnConfig
+KEY_POWERBTN = "powerBtn"
+KEY_CONTROLBTN = "controlBtn"
+KEY_ONOFFTYPE = "onoffType"
+KEY_LEVELTYPE = "levelType"
 # Appliance.Config.DeviceCfg keys
 KEY_CALIBRATECFG = "calibrateCfg"
 KEY_TIMECFG = "timeCfg"

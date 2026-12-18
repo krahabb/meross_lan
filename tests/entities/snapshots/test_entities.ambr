@@ -8385,6 +8385,21 @@
 # ---
 # name: test_entities[01234567890123456789012345678918]
   dict({
+    '0_appliance_control_fan_btnconfig__powerBtn_type': dict({
+      'class': <class 'custom_components.meross_lan.select.SelectParser'>,
+      'device_class': None,
+      'index': SimpleIndexValue({
+        'channel': 0,
+      }),
+      'key_value': ('powerBtn', 'type'),
+      'ns': Namespace(Appliance.Control.Fan.BtnConfig, key=config, index=channel),
+      'options': list([
+        'all',
+        'restore',
+      ]),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678918_0_appliance_control_fan_btnconfig__powerBtn_type',
+    }),
     '0_appliance_control_powerretention__state': dict({
       'class': <class 'custom_components.meross_lan.fan.PowerRetention'>,
       'device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
@@ -8445,6 +8460,70 @@
       'ns': Namespace(Appliance.Config.Calibration, key=calibration, index=channel),
       'supported_features': None,
       'unique_id': '01234567890123456789012345678918_1_appliance_config_calibration__minimum',
+    }),
+    '1_appliance_control_fan_btnconfig__controlBtn_levelType': dict({
+      'class': <class 'custom_components.meross_lan.select.SelectParser'>,
+      'device_class': None,
+      'index': SimpleIndexValue({
+        'channel': 1,
+      }),
+      'key_value': ('controlBtn', 'levelType'),
+      'ns': Namespace(Appliance.Control.Fan.BtnConfig, key=config, index=channel),
+      'options': list([
+        'single_press',
+        'double_press',
+        'long_press',
+      ]),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678918_1_appliance_control_fan_btnconfig__controlBtn_levelType',
+    }),
+    '1_appliance_control_fan_btnconfig__controlBtn_onoffType': dict({
+      'class': <class 'custom_components.meross_lan.select.SelectParser'>,
+      'device_class': None,
+      'index': SimpleIndexValue({
+        'channel': 1,
+      }),
+      'key_value': ('controlBtn', 'onoffType'),
+      'ns': Namespace(Appliance.Control.Fan.BtnConfig, key=config, index=channel),
+      'options': list([
+        'single_press',
+        'double_press',
+        'long_press',
+      ]),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678918_1_appliance_control_fan_btnconfig__controlBtn_onoffType',
+    }),
+    '2_appliance_control_fan_btnconfig__controlBtn_levelType': dict({
+      'class': <class 'custom_components.meross_lan.select.SelectParser'>,
+      'device_class': None,
+      'index': SimpleIndexValue({
+        'channel': 2,
+      }),
+      'key_value': ('controlBtn', 'levelType'),
+      'ns': Namespace(Appliance.Control.Fan.BtnConfig, key=config, index=channel),
+      'options': list([
+        'single_press',
+        'double_press',
+        'long_press',
+      ]),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678918_2_appliance_control_fan_btnconfig__controlBtn_levelType',
+    }),
+    '2_appliance_control_fan_btnconfig__controlBtn_onoffType': dict({
+      'class': <class 'custom_components.meross_lan.select.SelectParser'>,
+      'device_class': None,
+      'index': SimpleIndexValue({
+        'channel': 2,
+      }),
+      'key_value': ('controlBtn', 'onoffType'),
+      'ns': Namespace(Appliance.Control.Fan.BtnConfig, key=config, index=channel),
+      'options': list([
+        'single_press',
+        'double_press',
+        'long_press',
+      ]),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678918_2_appliance_control_fan_btnconfig__controlBtn_onoffType',
     }),
     '2_appliance_control_fan_config__maxSpeed': dict({
       'class': <class 'custom_components.meross_lan.fan.Fan_Config'>,

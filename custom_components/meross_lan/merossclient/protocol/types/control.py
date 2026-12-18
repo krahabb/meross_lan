@@ -1,6 +1,9 @@
 """
 A collection of typing definitions for payloads in Appliance.Control.*
-(excluding Appliance.Control.Sensor.* and Appliance.Control.Thermostat.*)
+excluding:
+- Appliance.Control.Fan.*
+- Appliance.Control.Sensor.*
+- Appliance.Control.Thermostat.*
 """
 
 from . import NotRequired, TypedDict
@@ -84,20 +87,6 @@ class ElectricityX(Electricity):
     voltage: int  # [mV]
     mConsume: int  # [Wh]
     factor: float  # power factor (0.0-1.0)
-
-
-class Fan(mt.ChannelPayload):
-    """Appliance.Control.Fan channel payload."""
-
-    speed: int
-    maxSpeed: int
-
-
-class Fan_Config(mt.ChannelPayload):
-    """Appliance.Control.Fan.Config channel payload.
-    Configures maxSpeed (either 3 or 4) for the Fan device."""
-
-    maxSpeed: int  # Allowed values: [3, 4]
 
 
 class Light(mt.ChannelPayload):

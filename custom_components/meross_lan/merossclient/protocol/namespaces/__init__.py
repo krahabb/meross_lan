@@ -1048,7 +1048,7 @@ Appliance_Control_ElectricityX = ns(
 )
 Appliance_Control_Fan = ns("Appliance.Control.Fan", mc.KEY_FAN, 20, GS_LIS_C, DIG)
 Appliance_Control_Fan_BtnConfig = ns(
-    "Appliance.Control.Fan.BtnConfig", mc.KEY_CONFIG, -1, GS_LIS_C, PSQ, C_CFG
+    "Appliance.Control.Fan.BtnConfig", mc.KEY_CONFIG, -1, GSPQ_LIS_C, C_CFG
 )
 Appliance_Control_Fan_Config = ns(
     "Appliance.Control.Fan.Config", mc.KEY_CONFIG, 43, GS_LIS_C, PSQ, C_CFG
