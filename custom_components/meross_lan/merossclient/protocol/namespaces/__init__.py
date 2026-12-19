@@ -1062,7 +1062,7 @@ Appliance_Control_FilterMaintenance = ns(
     C_SNS_S,
 )
 Appliance_Control_Light = ns(
-    "Appliance.Control.Light", mc.KEY_LIGHT, -1, G_E, S_DI, IDX_C, DIG
+    "Appliance.Control.Light", mc.KEY_LIGHT, -1, G_E, S_DI, PSH, IDX_C, DIG
 )
 Appliance_Control_Light_Effect = ns(
     "Appliance.Control.Light.Effect",
