@@ -191,6 +191,11 @@ class ElectricityXSensor(ElectricitySensor):
 
         @override
         def update_device_value(self, device_value: int | float, /):
+            if not device_value and self.native_value:
+                # em06 reports all zeros for a while after a power loss (#777):
+                # a 0 would be read as a meter reset by HA statistics.
+                # A real (monthly) reset still shows up at the next non-zero reading.
+                return
             if SensorParser.update_device_value(self, device_value):
                 # We'll use this event to trigger an update of the related
                 # ConsumptionHSensor. We'll so ensure  ConsumptionH sensors in em06
