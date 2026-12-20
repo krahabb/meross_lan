@@ -36,3 +36,31 @@ async def test_mconsume_ignores_zero_after_power_loss(request, hass: "HomeAssist
         assert mconsume.native_value == 101509
         mconsume.update_device_value(101517)
         assert mconsume.native_value == 101517
+
+
+async def test_mconsume_ignores_zero_after_unavailable(
+    request, hass: "HomeAssistant"
+):
+    """#777: the device usually goes offline during the power loss, so the
+    sequence is unavailable -> 0 -> real total. set_unavailable clears
+    native_value, so the guard must not rely on it."""
+    emulator = emulator_module.build_emulator(
+        tc.EMULATOR_TRACES_PATH + EM06_TRACE,
+        key=tc.MOCK_KEY,
+        uuid=tc.MOCK_DEVICE_UUID,
+    )
+    async with helpers.DeviceContext(
+        request, hass, emulator, auto_poll=True
+    ) as device_context:
+        mconsume = next(
+            entity
+            for entity in device_context.device.entities.values()
+            if isinstance(entity, ElectricityXSensor.MConsumeSensor)
+        )
+        mconsume.update_device_value(101509)
+        assert mconsume.native_value == 101509
+        mconsume.set_unavailable()
+        mconsume.update_device_value(0)
+        assert mconsume.native_value is None
+        mconsume.update_device_value(101517)
+        assert mconsume.native_value == 101517

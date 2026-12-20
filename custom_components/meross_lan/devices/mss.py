@@ -178,7 +178,11 @@ class ElectricityXSensor(ElectricitySensor):
         if TYPE_CHECKING:
             parent: Final[Device]  # type: ignore[override]
 
+        __slots__ = ("_last_total",)
+
         def __init__(self, *args, **kwargs):
+            # last non-zero total: unlike native_value it survives set_unavailable
+            self._last_total = 0
             SensorParser.__init__(self, *args, **kwargs)
             # TODO: in 6.x.x we should generalize this mechanism to any ns/device
             try:
@@ -191,11 +195,12 @@ class ElectricityXSensor(ElectricitySensor):
 
         @override
         def update_device_value(self, device_value: int | float, /):
-            if not device_value and self.native_value:
+            if not device_value and self._last_total:
                 # em06 reports all zeros for a while after a power loss (#777):
                 # a 0 would be read as a meter reset by HA statistics.
                 # A real (monthly) reset still shows up at the next non-zero reading.
                 return
+            self._last_total = device_value
             if SensorParser.update_device_value(self, device_value):
                 # We'll use this event to trigger an update of the related
                 # ConsumptionHSensor. We'll so ensure  ConsumptionH sensors in em06
