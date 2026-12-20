@@ -679,15 +679,13 @@ class NamespaceHandler(logging.Loggable):
         This is a basic 'default' policy:
         - avoid the request when MQTT available (this is for general 'state/config' namespaces like ToggleX) and
         we expect this namespace to be updated by PUSH(es)
-        - unless the 'next_poll_epoch' is 0 which means we're re-onlining the device and so
-        we like to re-query the full state (even on MQTT)
+        - unless 'last_poll_epoch' is 0 which means we still need to poll after onlining
         """
         if (
             ((mqtt := self.parent.mqtt) and mqtt.is_connected)
             and self.last_poll_epoch
             and (self.id.has_psh or self.last_rx_push)
         ):
-            # on MQTT no need for updates since they're being PUSHed
             return
         await self.async_polling_strategy_smart()
 
@@ -712,7 +710,9 @@ class NamespaceHandler(logging.Loggable):
         # We'll eventually try to leverage any available space in current outgoing NS_MULTIPLE keeping an
         # ordered queue of 'wish to be polled' handlers (see async_poll_flush).
         # Insert into the lazypoll_requests ordering by next_poll_epoch so that priority goes to the most urgent
-        # (even if in the future).
+        # (even if in the future). This might lead to low priority polling ns never being polled because
+        # higher ones always 'steals' the spot. In previous iterations, ordering was based off last_poll_epoch
+        # which always guaranteed a round robin like poll.
         if device.multiple_max:
             insort_right(
                 device._lazypoll_requests,
@@ -1095,7 +1095,7 @@ class NamespaceHandler(logging.Loggable):
                         )
 
     HEADER_AVG_SIZE = 300
-    POLLING_CONFIG_DEFAULT = (0, 0, async_polling_strategy_default)
+    POLLING_CONFIG_DEFAULT = (0, 60, async_polling_strategy_default)
     POLLING_CONFIG_NONE = (300, 1200, None)
     # TODO: rename all these global *MAP* symbols to xxxx_MAP_yyyy ?
     NS_CONTENT_POLLING_CONFIG_MAP = {
