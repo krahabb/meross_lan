@@ -36,7 +36,7 @@
     },
     {
         "type": "mfc",
-        "name": "Fan",
+        "name": "Fan Control",
         "channels": [
             2
         ]
