@@ -43,7 +43,8 @@ class NumberEntity(mle.NumericEntity, number.NumberEntity):
         def DEF(cls, **kwargs: Unpack[Args]) -> type[Self]: ...
 
     PLATFORM = number.DOMAIN
-    HA_ENTITY_ATTRIBUTES = mle.NumericEntity.HA_ENTITY_ATTRIBUTES + (
+    HA_ENTITY_ATTRIBUTES = (
+        *mle.NumericEntity.HA_ENTITY_ATTRIBUTES,
         "mode",
         "native_max_value",
         "native_min_value",

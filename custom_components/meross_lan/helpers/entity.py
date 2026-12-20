@@ -452,7 +452,10 @@ class NumericEntity(Entity):
     # We rely on our sensor entity to be initialized for sure since it's going to provide the symbols for
     # device classes which are nevertheless shared between sensor and number entities. Tha mapping should
     # be done by str value despite the fact numbers and sensors each defines their own enums.
-    HA_ENTITY_ATTRIBUTES = Entity.HA_ENTITY_ATTRIBUTES + ("native_unit_of_measurement",)
+    HA_ENTITY_ATTRIBUTES = (
+        *Entity.HA_ENTITY_ATTRIBUTES,
+        "native_unit_of_measurement",
+    )
     _AUTO_INIT = ("native_value",)
     __slots__ = _AUTO_INIT
 

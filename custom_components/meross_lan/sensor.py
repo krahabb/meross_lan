@@ -11,11 +11,11 @@ from .merossclient.protocol.message import json_dumps
 
 if TYPE_CHECKING:
     from typing import (
+        Any,
         ClassVar,
         Final,
         Never,
         NotRequired,
-        Protocol,
         Self,
         Unpack,
     )
@@ -49,7 +49,8 @@ class SensorEntity(mle.NumericEntity, sensor.SensorEntity):
         def __init__(self, *args: *InitArgs, **kwargs: Unpack[Args]): ...
 
     PLATFORM = sensor.DOMAIN
-    HA_ENTITY_ATTRIBUTES = mle.NumericEntity.HA_ENTITY_ATTRIBUTES + (
+    HA_ENTITY_ATTRIBUTES = (
+        *mle.NumericEntity.HA_ENTITY_ATTRIBUTES,
         "state_class",
         "suggested_display_precision",
     )
@@ -114,6 +115,7 @@ class EnumSensorEntity(SensorEntity):
         class Args(SensorEntity.Args):
             native_value: NotRequired[StateType]  # Override
             device_class: NotRequired[Never]  # Override
+            options: NotRequired[list[str]]
             state_class: NotRequired[Never]  # Override
             suggested_display_precision: NotRequired[Never]  # Override
 
@@ -123,6 +125,11 @@ class EnumSensorEntity(SensorEntity):
         def DEF(cls, **kwargs: Unpack[Args]) -> type[Self]: ...
 
         def update_native_value(self, native_value: StateType, /) -> bool | None: ...
+
+    HA_ENTITY_ATTRIBUTES = (
+        *SensorEntity.HA_ENTITY_ATTRIBUTES,
+        "options",
+    )
 
     # HA core entity attributes:
     _attr_device_class = sensor.SensorDeviceClass.ENUM
@@ -135,28 +142,65 @@ class EnumParser(mle.ValueParser, EnumSensorEntity):
 
     if TYPE_CHECKING:
 
+        _INIT_options_map: ClassVar[dict[Any, str]] | None
+        options_map: dict[Any, str] | None
+
         type InitArgs = mle.ValueParser.InitArgs
 
         class Args(EnumSensorEntity.Args, mle.ValueParser.Args):
             ns_value: NotRequired[StateType]  # Override
+            options_map: NotRequired[dict[Any, str]]
 
         @classmethod
         def DEF(cls, **kwargs: Unpack[Args]) -> type[Self]: ...
 
+    # Unlike SelectParser, we don't implicitly define a default empty map
+    # meaning, when no options/options_map is defined, the underlying HA Enum Entity
+    # behaves exactly the legacy way (i.e. no requirement for native_value to be contained in 'options')
+    # and we don't mantain any mapping (the entity native_value is the raw parsed state)
+    _INIT_options_map = None
+
+    __slots__ = ("options_map",)
+
     def __init__(self, *args: "*InitArgs", **kwargs: "Unpack[Args]"):
-        if "ns_value" in kwargs:
-            kwargs["native_value"] = kwargs["ns_value"]
+        self.options_map = kwargs.pop("options_map", self._INIT_options_map)
+        if self.options_map is None:
+            if "ns_value" in kwargs:
+                kwargs["native_value"] = kwargs["ns_value"]
+        else:
+            if "ns_value" in kwargs:
+                try:
+                    kwargs["native_value"] = self.options_map[kwargs["ns_value"]]
+                except KeyError:
+                    ns_value = kwargs["ns_value"]
+                    kwargs["native_value"] = native_value = str(ns_value)
+                    self.options_map = {**self.options_map, ns_value: native_value}
+            kwargs["options"] = list(self.options_map.values())
         super().__init__(*args, **kwargs)
 
     @override
-    def update_device_value(self, device_value: "StateType", /):
+    def set_unavailable(self):
+        self.native_value = None
+        super().set_unavailable()
+
+    @override
+    def update_device_value(self, device_value, /):
         if self.ns_value != device_value:
+            if self.options_map is None:
+                self.native_value = device_value
+            else:
+                try:
+                    self.native_value = self.options_map[device_value]
+                except KeyError:
+                    self.native_value = str(device_value)
+                    self.options_map = {
+                        **self.options_map,
+                        device_value: self.native_value,
+                    }
+                    self.options.append(self.native_value)  # type: ignore
             self.ns_value = device_value
-            self.native_value = device_value
             self.flush_state()
             return True
-
-    update_native_value = update_device_value
 
 
 class SensorParser(mle.NumericParser, SensorEntity):
@@ -268,8 +312,7 @@ class ProtocolSensor(EnumSensorEntity):
     _attr_entity_category = SensorEntity.EntityCategory.DIAGNOSTIC
     _attr_entity_registry_enabled_default = False
     _attr_name = "Protocol"
-
-    options: list[str] = [
+    _attr_options: list[str] = [
         STATE_DISCONNECTED,
         Transport.BLUETOOTH,
         Transport.HTTP,
