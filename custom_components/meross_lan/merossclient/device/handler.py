@@ -21,19 +21,11 @@ if TYPE_CHECKING:
     )
 
     from . import Device
+    from ..protocol import types as mt
     from ..protocol.message import MerossMessage
-    from ..protocol.types import (
-        JsonArray,
-        JsonDict,
-        JsonList,
-        JsonMapping,
-        JsonType,
-        MerossPayloadType,
-        MerossRequestType,
-    )
 
     type HandlerFunc = Callable[[MerossMessage], None]
-    type ParserFunc = Callable[[JsonMapping], None]
+    type ParserFunc = Callable[[mt.JsonMapping], None]
     type ParsersMap = dict[mn.IndexValue, ParserFunc | NamespaceParser]
     # need to use Any because of covariance issues with NamespaceHandler
     type PollingStrategyFunc = Callable[[Any], Coroutine]
@@ -78,8 +70,8 @@ class NamespaceHandler(logging.Loggable):
         handler: HandlerFunc
         parsers: Final[ParsersMap]
         parser_class: type[NamespaceParser] | None
-        digest: JsonMapping | JsonArray | None
-        payload: JsonType | None
+        digest: mt.JsonMapping | mt.JsonArray | None
+        payload: mt.JsonType | None
         last_rx_epoch: float
         """Timestamp of last received message (either async/pushed or explicitly requested)."""
         last_poll_epoch: float
@@ -91,10 +83,10 @@ class NamespaceHandler(logging.Loggable):
         polling_period_cloud: int
         polling_response_size: int
 
-        polling_request: MerossRequestType
-        polling_request_payload: JsonList  # on demand instance
+        polling_request: mt.MerossRequestType
+        polling_request_payload: mt.JsonList  # on demand instance
 
-        last_rx_push: JsonMapping | None
+        last_rx_push: mt.JsonMapping | None
 
         class Args(logging.Loggable.Args):
             handler: NotRequired[HandlerFunc]
@@ -317,7 +309,7 @@ class NamespaceHandler(logging.Loggable):
             self.parsers[index] = getattr(new, f"_parse_{self.id.slug_end}", new)
             new._namespace_registered(handler_registration)
 
-    def parse_digest(self, digest: "JsonMapping | JsonArray", /):
+    def parse_digest(self, digest: "mt.JsonMapping", /):
         """Used when parsing digest(s) in Appliance.System.All."""
         if self.index_type is mn.IndexType.none:
             self.parsers[None](digest)  # type: ignore
@@ -430,7 +422,7 @@ class NamespaceHandler(logging.Loggable):
         for payload in extract_dict_payloads(message.payload[self.id.key]):
             self._parse_channel(payload)
 
-    def _parse_channel(self, payload: "JsonMapping", /):
+    def _parse_channel(self, payload: "mt.JsonMapping", /):
         try:
             # Straigth to the point (no intermediate checks or variables) since
             # this should almost always work for well-formed payloads.
@@ -478,7 +470,9 @@ class NamespaceHandler(logging.Loggable):
         """Utility handler to be used when we want to completely skip namespace handling/parsing."""
         return
 
-    def _handle_missing_parser(self, index: mn.IndexValue, payload: "JsonMapping", /):
+    def _handle_missing_parser(
+        self, index: mn.IndexValue, payload: "mt.JsonMapping", /
+    ):
         if self.parser_class:
             parser = self.parser_class(
                 index.value,
@@ -505,7 +499,7 @@ class NamespaceHandler(logging.Loggable):
         )
 
     def _handle_missing_subdevice(
-        self, ke: KeyError, payload: "JsonMapping", subdevice_id: str, /
+        self, ke: KeyError, payload: "mt.JsonMapping", subdevice_id: str, /
     ):
         """Handler for KeyError raised when dispatching a payload to an hub subdevice parser."""
         index = self.index_type.index(payload)
@@ -546,15 +540,15 @@ class NamespaceHandler(logging.Loggable):
             self.async_get(*indexes), task_name or self.id, eager_start=True
         )
 
-    async def async_set(self, payload: "JsonMapping", /):
+    async def async_set(self, payload: "mt.JsonMapping", /):
         """Helper to request method SET."""
         return await self.parent.async_request(*self.id.request_set(payload))
 
     async def async_set_parse(
         self,
-        payload: "JsonDict",
+        payload: "mt.JsonDict",
         parser: "NamespaceParser",
-        state: "JsonMapping" = mn.EMPTY_DICT,
+        state: "mt.JsonMapping" = mn.EMPTY_DICT,
         /,
     ):
         """
@@ -574,9 +568,9 @@ class NamespaceHandler(logging.Loggable):
 
     async def async_set_parse_ex(
         self,
-        payload: "JsonMapping",
+        payload: "mt.JsonMapping",
         parser: "NamespaceParser",
-        state: "JsonMapping" = mn.EMPTY_DICT,
+        state: "mt.JsonMapping" = mn.EMPTY_DICT,
         /,
     ):
         """
@@ -910,7 +904,7 @@ class NamespaceHandler(logging.Loggable):
         self.log(self.DEBUG, "Tracing")
         ns = self.id
 
-        async def _async_wrapped_get(payload: "JsonDict"):
+        async def _async_wrapped_get(payload: "mt.JsonDict"):
             try:
                 return await async_request_func(ns, mc.METHOD_GET, payload)
             except Exception:
@@ -1004,7 +998,7 @@ class NamespaceHandler(logging.Loggable):
                 # If any of these works it will candidate for this NamespaceHandler polling_request format.
                 detected_request_payload_type: mn.PayloadType | None = None
 
-                async def _async_check(_payload: "MerossPayloadType"):
+                async def _async_check(_payload: "mt.MerossPayloadType"):
                     try:
                         _response = await async_request_func(
                             ns, mc.METHOD_GET, _payload
@@ -1237,7 +1231,7 @@ class NamespaceParser(logging.Loggable):
         def __init__(self, *parsers: "ParserFunc | NamespaceParser"):
             self.parsers = list(parsers)
 
-        def __call__(self, payload: "JsonMapping", /):
+        def __call__(self, payload: "mt.JsonMapping", /):
             for parser in self.parsers:
                 parser(payload)
 
@@ -1254,7 +1248,7 @@ class NamespaceParser(logging.Loggable):
         index: Final[mn.IndexValue]  # type: ignore
         """The channel/id/subId key value according to the namespace (indexed or not).
         This is used by the NamespaceHandler to route messages to the correct parser."""
-        ns_value: JsonType
+        ns_value: mt.JsonType
         """The last parsed payload."""
         _handler_registrations: Final[list[tuple[NamespaceHandler, mn.IndexValue]]]
         """Set of NamespaceHandlers this parser is registered to. This is used to manage the link back
@@ -1262,7 +1256,7 @@ class NamespaceParser(logging.Loggable):
 
         class Args(logging.Loggable.Args):
             ns: NotRequired[mn.Namespace]
-            ns_value: NotRequired[JsonType]
+            ns_value: NotRequired[mt.JsonType]
             index: NotRequired[mn.IndexValue]
 
         def __init__(self, id, parent: Device, /, **kwargs: Unpack[Args]): ...
@@ -1315,13 +1309,13 @@ class NamespaceParser(logging.Loggable):
         return self.parent.ns_handlers[self.ns]
 
     @final
-    async def async_request_payload(self, payload: "JsonDict", /):
+    async def async_request_payload(self, payload: "mt.JsonDict", /):
         return await self.parent.async_request(
             *self.ns.request_set(self.index | payload)
         )
 
     @final
-    async def async_request_parse(self, payload: "JsonDict", /):
+    async def async_request_parse(self, payload: "mt.JsonDict", /):
         response = await self.parent.async_request(
             *self.ns.request_set(self.index | payload)
         )
@@ -1329,14 +1323,14 @@ class NamespaceParser(logging.Loggable):
         return response
 
     @final
-    async def async_request_parse_ex(self, payload: "JsonDict", /):
+    async def async_request_parse_ex(self, payload: "mt.JsonDict", /):
         response = await self.parent.async_request(
             *self.ns.request_set(self.index | payload)
         )
         self(merge_dicts(dict(self.ns_value), payload))  # type: ignore (ns_value should be a dict..)
         return response
 
-    def __call__(self, payload: "JsonMapping", /):
+    def __call__(self, payload: "mt.JsonMapping", /):
         """Default payload message parser. This is invoked by the NamespaceHandler
         routing mechanics when the parser is registered as a sink and no specific
         _parse_{NamespaceHandler.id.slug_end} is available.
@@ -1407,7 +1401,7 @@ class ValueParser(NamespaceParser):
         def __repr__(self):
             return repr(self.key)
 
-        def parse(self, payload: "JsonMapping") -> "JsonType":
+        def parse(self, payload: "mt.JsonMapping") -> "mt.JsonType":
             """Extracts the value from the payload using the key(s) defined in this descriptor."""
             for key in self.key:
                 payload = payload[key]
@@ -1416,7 +1410,7 @@ class ValueParser(NamespaceParser):
             # tuple((payload := payload[key] for key in self.keys))
             return payload
 
-        def payload(self, value: "JsonType") -> "JsonDict":
+        def payload(self, value: "mt.JsonType") -> "mt.JsonDict":
             """Returns a dict with the key(s) defined in this descriptor and the value provided as argument."""
             for key in reversed(self.key):
                 value = {key: value}
@@ -1491,7 +1485,7 @@ class ValueParser(NamespaceParser):
 
     _AUTO_INIT = ("key_value",)
 
-    def update_device_value(self, device_value, /) -> bool | None:
+    def update_device_value(self, device_value: "mt.JsonType", /) -> bool | None:
         # Called when the device value is being updated, either by parsing a new payload or by issuing a request.
         # This is intended as a placeholder to be overridden by derived classes to implement custom logic on device value update,
         # such as updating the entity state or triggering side effects. By default, it just updates the internal
@@ -1500,7 +1494,7 @@ class ValueParser(NamespaceParser):
             self.ns_value = device_value
             return True
 
-    async def async_request_value(self, device_value, /) -> None:
+    async def async_request_value(self, device_value: "mt.JsonType", /) -> None:
         """Issues a command SET to update the device and also updates
         the entity state if the command was acknowledged by the device.
         Raises exception on connection/protocol errors."""
@@ -1510,7 +1504,7 @@ class ValueParser(NamespaceParser):
         self.update_device_value(device_value)
 
     @override  # NamespaceParser
-    def __call__(self, payload: "JsonMapping", /):
+    def __call__(self, payload: "mt.JsonMapping", /):
         self.update_device_value(self.key_value.parse(payload))
 
 
@@ -1520,8 +1514,10 @@ class BooleanParser(ValueParser):
     'value_on' and 'value_off' attributes."""
 
     if TYPE_CHECKING:
+        _INIT_value_on: ClassVar[int]
         value_on: int
         """The actual device value representing the 'on' state."""
+        _INIT_value_off: ClassVar[int]
         value_off: int
         """The actual device value representing the 'off' state."""
         is_on: bool | None
@@ -1630,7 +1626,7 @@ class MappingParser(ValueParser):
         super().shutdown()
 
     @override
-    def __call__(self, payload: "JsonMapping", /):
+    def __call__(self, payload: "mt.JsonMapping", /):
         self.ns_value = payload
         for key in (k for k in payload if k not in self.excluded_keys):
             try:
@@ -1689,7 +1685,8 @@ class MappingParser(ValueParser):
                         timeout=14400,
                     )
 
-    update_device_value = __call__  # for interface compatibility with ValueParser and to be used as callback for parser_defs
+    # for interface compatibility with ValueParser and to be used as callback for parser_defs
+    update_device_value = __call__  # type: ignore
 
 
 class ParserHandler(NamespaceParser, NamespaceHandler):
@@ -1731,7 +1728,7 @@ class ParserHandler(NamespaceParser, NamespaceHandler):
         self(message.payload[self.id.key])
 
     @override
-    def parse_digest(self, digest: "JsonMapping", /):
+    def parse_digest(self, digest: "mt.JsonMapping", /):
         self(digest)
 
 
