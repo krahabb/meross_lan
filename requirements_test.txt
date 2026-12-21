@@ -29,6 +29,8 @@
 #pytest-homeassistant-custom-component @ git+https://github.com/MatthewFlamm/pytest-homeassistant-custom-component@0.13.354 # HA core 2026.8.0
 #pytest-homeassistant-custom-component @ git+https://github.com/MatthewFlamm/pytest-homeassistant-custom-component@0.13.363 # HA core 2026.9.0
 #pytest-homeassistant-custom-component @ git+https://github.com/MatthewFlamm/pytest-homeassistant-custom-component@0.13.371 # HA core 2026.10.0
+
+-c https://raw.githubusercontent.com/home-assistant/core/2026.12.0/homeassistant/package_constraints.txt
 homeassistant==2026.12.0
 pytest-homeassistant==2026.12.0
 pytest-timeout
