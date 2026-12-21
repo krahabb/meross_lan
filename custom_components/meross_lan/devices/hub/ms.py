@@ -28,31 +28,18 @@ class SensorSubDevice(SubDevice):
 
 
 class gs559(SensorSubDevice, EnumParser):
-    """TODO: parse this PUSH: it looks like it is an sync event sent by device (see trace uuid 29)
-    when something happens.
-    "Appliance.Hub.Sensor.Smoke": {
-            "lastrequest": 0.0,
-            "lastresponse": 1771074280.071836,
-            "lastpush": {
-                "smokeAlarm": [
-                {
-                    "event": {
-                    "test": {
-                        "timestamp": 1771072443,
-                        "type": 1
-                    }
-                    },
-                    "id": "1800958E1582"
-                }
-                ]
-            },
-            "polling_epoch_next": 1771074580.071836,
-            "polling_strategy": null
-            },
+    """Smoke alarm subdevice.
+
+    Besides the usual status payloads, the device also sends event-based
+    PUSH messages (see trace uuid 29) without a 'status' field, e.g.
+    {"event": {"test": {"timestamp": ..., "type": 1}}, "id": ...}.
+    Those events are translated to the equivalent status codes so that
+    the existing status sensor/binary sensors reflect them.
     """
 
     if TYPE_CHECKING:
         STATUS_MAP: Final
+        EVENT_STATUS_MAP: Final
         MUTE_MAP: Final
         STATUS_ALARM: Final[set[int]]
         STATUS_ERROR: Final[set[int]]
@@ -81,6 +68,13 @@ class gs559(SensorSubDevice, EnumParser):
         26: "alarm_temperature_high",
         27: "alarm_smoke",
         170: "ok",
+    }
+    # Event names (keys of the 'event' dict in event-based PUSH messages)
+    # translated to the equivalent status codes in STATUS_MAP.
+    EVENT_STATUS_MAP = {
+        "test": 23,
+        "smoke": 25,
+        mc.KEY_TEMPERATURE: 24,
     }
     MUTE_MAP = {17: 20, 18: 21, 19: 22, 24: 26, 25: 27, None: 170}
     STATUS_ALARM = {23, 24, 25, 26, 27}
@@ -118,8 +112,28 @@ class gs559(SensorSubDevice, EnumParser):
     def __call__(self, payload: "mt.hub._gs559 | mt.hub.Sensor_Smoke", /):
         # This (being the default fall-back parser) will parse  *.Sensor.All, *Sensor.Smoke
         # and the 'digest' payload since they have the same structure.
-        self.ns_value = value = payload[mc.KEY_STATUS]
+        try:
+            value = payload[mc.KEY_STATUS]
+        except KeyError:
+            # Event-based PUSH (e.g. {"event": {"test": {...}}, "id": ...})
+            # without a 'status' field: translate the event name to the
+            # equivalent status code. Unknown events leave state unchanged.
+            event = payload.get(mc.KEY_EVENT)
+            if not isinstance(event, dict):
+                # Not an event-based PUSH: preserve the original
+                # KeyError('status') for malformed/unexpected payloads.
+                raise
+            for event_name in event:
+                if (value := self.EVENT_STATUS_MAP.get(event_name)) is not None:
+                    break
+            else:
+                return
         self.update_native_value(self.STATUS_MAP.get(value, value))
+        # EnumParser.update_native_value is an alias of update_device_value
+        # and overwrites ns_value with the mapped string, so restore the
+        # raw status code afterwards: async_mute/MUTE_MAP (and STATUS_MAP,
+        # which is many-to-one) rely on the raw numeric code in ns_value.
+        self.ns_value = value
         self.binary_sensor_alarm.update_boolean_value(value in self.STATUS_ALARM)
         self.binary_sensor_error.update_boolean_value(value in self.STATUS_ERROR)
         self.binary_sensor_muted.update_boolean_value(value in self.STATUS_MUTED)

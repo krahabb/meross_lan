@@ -143,10 +143,27 @@ class _gs559(TypedDict):
     interConn: int
 
 
-class Sensor_Smoke(_gs559, mt.IdPayload):
-    """Appliance.Hub.Sensor.Smoke"""
+class _gs559_event_detail(TypedDict, total=False):
+    timestamp: int
+    type: int
 
-    pass
+
+class _gs559_event(TypedDict, total=False):
+    test: _gs559_event_detail
+    smoke: _gs559_event_detail
+    temperature: _gs559_event_detail
+
+
+class Sensor_Smoke(mt.IdPayload):
+    """Appliance.Hub.Sensor.Smoke.
+
+    Event-based PUSH messages carry an 'event' instead of 'status'.
+    """
+
+    status: NotRequired[int]
+    lmTime: NotRequired[int]
+    interConn: NotRequired[int]
+    event: NotRequired[_gs559_event]
 
 
 class Sensor_All(mt.IdPayload):
