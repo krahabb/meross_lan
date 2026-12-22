@@ -5,7 +5,6 @@ Test the mts150 valve motor sensors parsed from the hub digest (#688)
 from typing import TYPE_CHECKING
 
 from custom_components.meross_lan import const as mlc
-from custom_components.meross_lan.devices.hub.ms import gs559
 from custom_components.meross_lan.event import EventParser
 from custom_components.meross_lan.merossclient.client import Transport
 from custom_components.meross_lan.merossclient.protocol import (

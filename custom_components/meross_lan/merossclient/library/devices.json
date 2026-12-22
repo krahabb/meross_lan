@@ -17,7 +17,9 @@
     },
     {
         "type": "gs559",
-        "parent": "ma151"
+        "name": "Smoke Alarm",
+        "subid_prefix": "2800",
+        "key_digest": "smokeAlarm"
     },
     {
         "type": "hp110",
@@ -28,7 +30,8 @@
     },
     {
         "type": "ma151",
-        "name": "Smoke Alarm"
+        "parent": "gs559",
+        "subid_prefix": "1800"
     },
     {
         "type": "map",
@@ -64,12 +67,41 @@
         "name": "Temp/Humidity Sensor"
     },
     {
+        "type": "ms100",
+        "subid_prefix": "1200",
+        "key_digest": "ms100"
+    },
+    {
+        "type": "ms100f",
+        "subid_prefix": "3900",
+        "key_digest": "tempHum"
+    },
+    {
+        "type": "ms130",
+        "subid_prefix": "1A00",
+        "key_digest": "tempHumi"
+    },
+    {
         "type": "ms2",
-        "name": "Door/Window Sensor"
+        "name": "Door/Window Sensor",
+        "key_digest": "doorWindow"
+    },
+    {
+        "type": "ms200",
+        "subid_prefix": "1600"
     },
     {
         "type": "ms4",
-        "name": "Water Leak Sensor"
+        "name": "Water Leak Sensor",
+        "key_digest": "waterLeak"
+    },
+    {
+        "type": "ms400",
+        "subid_prefix": "1500"
+    },
+    {
+        "type": "ms405",
+        "subid_prefix": "1510"
     },
     {
         "type": "ms6",
@@ -136,7 +168,16 @@
     },
     {
         "type": "mst",
-        "name": "Sprinkler Timer"
+        "name": "Sprinkler Timer",
+        "key_digest": "mst"
+    },
+    {
+        "type": "mst100",
+        "subid_prefix": "1B00"
+    },
+    {
+        "type": "mst200",
+        "subid_prefix": "1B10"
     },
     {
         "type": "msxh0",
@@ -151,6 +192,23 @@
         "type": "mts1",
         "name": "Thermostat Valve",
         "temperature_scale": 10
+    },
+    {
+        "type": "mts100",
+        "temperature_scale": 10,
+        "subid_prefix": "0100",
+        "key_digest": "mts100"
+    },
+    {
+        "type": "mts150",
+        "temperature_scale": 10,
+        "subid_prefix": "0300",
+        "key_digest": "mts150"
+    },
+    {
+        "type": "mts150p",
+        "temperature_scale": 10,
+        "subid_prefix": "1300"
     },
     {
         "type": "mts2",

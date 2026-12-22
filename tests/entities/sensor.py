@@ -125,7 +125,7 @@ class EntityTest(EntityComponentTest):
         },
         mc.KEY_SMOKEALARM: {
             None: [
-                ms.gs559,  # status
+                ms.smokeAlarm.StatusEnumParser,  # status
                 EnumParser,  # interConn
             ]
         },

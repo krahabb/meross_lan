@@ -17,6 +17,18 @@ if TYPE_CHECKING:
         channels: NotRequired[list[int]]
         """Channel indexes for the device. If not available it means we should infer the channels layout from 'digest'."""
         is_refoss: NotRequired[bool]
+        """Indicates wether this device is from Refoss brand."""
+
+    class SubDeviceParametersDictType(DeviceParametersDictType):
+        subid_prefix: NotRequired[str]
+        """Should be required for hub subdevices type: As explained by OMS (Official Meross Support) the first 4 digits in
+        subdevice id maps to its type (commercial name). We'll use this to reliably infer the subdevice type when
+        scanning hub payloads."""
+        key_digest: NotRequired[str]
+        """The key generally used to carry device info in Hub subdevices digest list. Subdevice descriptor has a mechanic
+        to infer the 'key_digest' from the digest payload itself. This info is still 'fragile' because some subdevs have fragile
+        definitions: An example is mts100 vs mts100v3 which, beside being virtually identical, report themselves with different
+        'key_digest' but have no distinction in terms of 'subid_prefix' (0100)."""
 
     DEVICES_LIBRARY: Final
 
@@ -45,11 +57,13 @@ class DeviceParameters(_json_dict):
 
 class DevicesDict(dict[str, DeviceParameters]):
     def __init__(self):
-        devices: list["DeviceParametersDictType"] = json.load(
-            open(
-                file=Path(__file__).with_name("devices.json"),
-                mode="r",
-                encoding="utf-8",
+        devices: list["DeviceParametersDictType | SubDeviceParametersDictType"] = (
+            json.load(
+                open(
+                    file=Path(__file__).with_name("devices.json"),
+                    mode="r",
+                    encoding="utf-8",
+                )
             )
         )
         # Generate (global) dict entries for each type specified in the parameter set
@@ -60,17 +74,22 @@ class DevicesDict(dict[str, DeviceParameters]):
                 for content in devices
             ),
         )
-        # Setup 'intrinsic' parent-child based on type prefix i.e.
-        # 'mtsXXX' is a child type of 'mts'
-        # 'mts1XX' is a child type of 'mts1' (which is a child of 'mts')
-        # and so on.
-        # This is computed on prefixes appearing as 'type' key in the json schema
+        # Post-processing
         for type, parameters in self.items():
-            if "parent" in parameters:
-                # Exclude explicit parenthood declarations
-                continue
-            if parent := self._lookup_prefix(type):
-                parameters["parent"] = parent
+
+            if "parent" not in parameters:
+                # Setup 'intrinsic' parent-child based on type prefix i.e.
+                # 'mtsXXX' is a child type of 'mts'
+                # 'mts1XX' is a child type of 'mts1' (which is a child of 'mts')
+                # and so on.
+                # This is computed on prefixes appearing as 'type' key in the json schema
+                if parent := self._lookup_prefix(type):
+                    parameters["parent"] = parent
+
+            if "subid_prefix" in parameters:
+                subid_prefix = parameters["subid_prefix"]
+                assert subid_prefix not in SUBID_MAP_TYPE
+                SUBID_MAP_TYPE[subid_prefix] = parameters["type"]
 
     def __missing__(self, type: str) -> DeviceParameters:
         """
@@ -108,4 +127,5 @@ class DevicesDict(dict[str, DeviceParameters]):
         return bestmatch
 
 
+SUBID_MAP_TYPE = {}
 DEVICES_LIBRARY = DevicesDict()

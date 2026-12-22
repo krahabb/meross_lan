@@ -1295,7 +1295,7 @@
       'unique_id': '01234567890123456789012345678909_280000000A7F_muted',
     }),
     '280000000A7F_status': dict({
-      'class': <class 'custom_components.meross_lan.devices.hub.ms.gs559.StatusEnumParser'>,
+      'class': <class 'custom_components.meross_lan.devices.hub.ms.smokeAlarm.StatusEnumParser'>,
       'device_class': <SensorDeviceClass.ENUM: 'enum'>,
       'index': SimpleIndexValue({
         'id': '280000000A7F',
@@ -3506,7 +3506,7 @@
       'unique_id': '01234567890123456789012345678911_0300DF01_window',
     }),
     '160020100486': dict({
-      'class': <class 'custom_components.meross_lan.devices.hub.ms.ms200'>,
+      'class': <class 'custom_components.meross_lan.devices.hub.ms.doorWindow'>,
       'device_class': <BinarySensorDeviceClass.WINDOW: 'window'>,
       'index': SimpleIndexValue({
         'id': '160020100486',
@@ -3618,7 +3618,7 @@
       'unique_id': '01234567890123456789012345678911_28004811B776_muted',
     }),
     '28004811B776_status': dict({
-      'class': <class 'custom_components.meross_lan.devices.hub.ms.gs559.StatusEnumParser'>,
+      'class': <class 'custom_components.meross_lan.devices.hub.ms.smokeAlarm.StatusEnumParser'>,
       'device_class': <SensorDeviceClass.ENUM: 'enum'>,
       'index': SimpleIndexValue({
         'id': '28004811B776',
@@ -14272,7 +14272,7 @@
       'unique_id': '01234567890123456789012345678929_1800958E1582_muted',
     }),
     '1800958E1582_status': dict({
-      'class': <class 'custom_components.meross_lan.devices.hub.ms.gs559.StatusEnumParser'>,
+      'class': <class 'custom_components.meross_lan.devices.hub.ms.smokeAlarm.StatusEnumParser'>,
       'device_class': <SensorDeviceClass.ENUM: 'enum'>,
       'index': SimpleIndexValue({
         'id': '1800958E1582',

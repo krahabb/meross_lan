@@ -48,7 +48,7 @@ class EntityTest(EntityComponentTest):
     HUB_SUBDEVICES_ENTITIES = {
         mc.TYPE_MTS100: {None: [BinarySensorEntity]},  # window opened
         mc.TYPE_MTS150: {None: [BinarySensorEntity]},  # window opened
-        mc.KEY_DOORWINDOW: {None: [ms.ms200]},
+        mc.KEY_DOORWINDOW: {None: [ms.doorWindow]},
         mc.KEY_MST: {
             None: [mst.mst.WaterFlowSensor],
         },
@@ -59,7 +59,7 @@ class EntityTest(EntityComponentTest):
                 BinarySensorEntity,  # muted
             ]
         },
-        mc.KEY_WATERLEAK: {None: [ms.ms400]},
+        mc.KEY_WATERLEAK: {None: [ms.waterLeak]},
     }
 
     async def async_test_enabled_callback(self, entity):

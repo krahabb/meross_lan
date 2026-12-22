@@ -124,32 +124,9 @@ class Hub(mld.Device):
                 self.subdevices[subid].log_duplicated()
                 continue
 
-            device_entry = registry_subdevices.pop(subid, None)
-            try:
-                key_digest = descriptor.key_digest
-            except StopIteration:
-                # the hub could report incomplete info anytime so beware.
-                # this is true when subdevice is offline and hub has no recent info
-                # we'll check our device registry for luck.
-                # The relationship between model and key_digest is not 1:1 so
-                # we need to accurately map the correct class.
-                if not device_entry:
-                    self.log(
-                        self.WARNING,
-                        "Unable to detect subdevice model for %s. Likely offline.",
-                        _payload=descriptor.digest,
-                        timeout=14400,
-                    )
-                    continue
-                descriptor.type = device_entry.model or mc.TYPE_UNKNOWN
-                for key_digest, _type in SubDeviceDescriptor.DIGEST_TYPE_MAP.items():
-                    if _type == descriptor.type:
-                        descriptor.key_digest = key_digest
-                        break
-                else:
-                    descriptor.key_digest = descriptor.type
-
-            await self._async_build_subdevice(descriptor, device_entry)
+            await self._async_build_subdevice(
+                descriptor, registry_subdevices.pop(subid, None)
+            )
 
         for subdevice_id, device_entry in registry_subdevices.items():
             self.create_issue(
@@ -235,21 +212,11 @@ class Hub(mld.Device):
                         self.subdevices[subid].log_duplicated()
                         continue
 
-                    descriptor = SubDeviceDescriptor(
-                        self.descriptor, p_subdevice_digest
-                    )
-                    try:
-                        descriptor.key_digest
-                    except StopIteration:
-                        self.log(
-                            self.WARNING,
-                            "Unable to detect subdevice model for %s. Likely offline.",
-                            _payload=p_subdevice_digest,
-                            timeout=14400,
-                        )
-                        continue
                     self.schedule_callback(
-                        2, self._async_build_subdevice, descriptor, None
+                        2,
+                        self._async_build_subdevice,
+                        SubDeviceDescriptor(self.descriptor, p_subdevice_digest),
+                        None,
                     )
                     # schedule_entry_update will also check abilities
                     # and issue a ConfigEntry reload if necessary.
@@ -305,14 +272,20 @@ class Hub(mld.Device):
                 "New Meross subdevice detected",
             )
         module_name = descriptor.type_class
-        if module_name == "gs":  # smokeAlarm is defined in 'ms' module
+        if module_name in ("gs", "ma"):  # smokeAlarm is defined in 'ms' module
             module_name = "ms"
         try:
             subdev_module = await async_import_module(
                 f".devices.hub.{module_name}",
                 self.NAMESPACE_INIT_PACKAGE,
             )
-            subdevice_class: type[SubDevice] = getattr(subdev_module, descriptor.type)
+            subdevice_class: type[SubDevice]
+            try:
+                subdevice_class = getattr(subdev_module, descriptor.type)
+            except AttributeError:
+                # We could sometime fallback to using key_digest as a generic
+                # model matching
+                subdevice_class = getattr(subdev_module, descriptor.key_digest)
         except Exception as e:
             self.log_exception(
                 self.WARNING,

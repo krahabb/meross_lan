@@ -10,7 +10,7 @@ from time import gmtime, time
 from typing import TYPE_CHECKING, Callable, NamedTuple, override
 import zoneinfo
 
-from .library import DEVICES_LIBRARY
+from .library import DEVICES_LIBRARY, SUBID_MAP_TYPE
 from .protocol import const as mc, namespaces as mn
 
 if TYPE_CHECKING:
@@ -711,43 +711,27 @@ class SubDeviceDescriptor(Descriptor):
         """Parses the subdevice dict from the hub digest to identify it's 'type'.
         Raises StopIteration if unable to find a valid digest key."""
 
-    DIGEST_TYPE_MAP = {
-        mc.KEY_SMOKEALARM: mc.TYPE_GS559,
-        mc.KEY_TEMPHUM: mc.TYPE_MS100F,
-        mc.KEY_TEMPHUMI: mc.TYPE_MS130,
-        mc.KEY_DOORWINDOW: mc.TYPE_MS200,
-        mc.KEY_WATERLEAK: mc.TYPE_MS400,
-    }
-
     @staticmethod
     def get_key_digest(digest: "mt.JsonMapping") -> str:
-        """Parses the subdevice dict from the hub digest to identify it's 'type'.
+        """Parses the subdevice dict from the hub digest to identify it's
+        characteristic 'key' used to carry subdevice state.
+        In general, the hub subdevice digest carries some common keys plus
+        a dict containing specific subdevice state.
         Raises StopIteration if unable to find a valid digest key."""
-        return (
-            p_key for p_key, p_value in digest.items() if type(p_value) is dict
-        ).__next__()
-
-    @staticmethod
-    def _infer_type_from_digest(_self: "SubDeviceDescriptor", /) -> str:
-        """Infers the subdevice type from the digest keys. This is needed since some subdevices
-        don't include a 'type' key in their digest and we need to infer it from the keys present in the digest.
-        """
         try:
-            return SubDeviceDescriptor.DIGEST_TYPE_MAP[_self.key_digest]
-        except KeyError:
-            if mc.KEY_MST in _self.digest:
-                return (
-                    mc.TYPE_MST200
-                    if "waDet" in _self.digest[mc.KEY_MST]
-                    else mc.TYPE_MST100
-                )
-            return _self.key_digest
+            return (
+                p_key for p_key, p_value in digest.items() if type(p_value) is dict
+            ).__next__()
+        except StopIteration as e:
+            # It happens a digest could be empty or so (when device offline for instance)
+            # We'll then try a lookup into our devices library
+            try:
+                model = SUBID_MAP_TYPE[digest[mc.KEY_ID][:4]]
+                return DEVICES_LIBRARY[model]["key_digest"]
+            except KeyError:
+                raise e
 
     _DYNAMIC_ATTRS = {
-        mc.KEY_ID: _Attr(lambda _self: _self.digest[mc.KEY_ID]),
-        mc.KEY_TYPE: _Attr(
-            lambda _self: SubDeviceDescriptor._infer_type_from_digest(_self),
-        ),
         "key_digest": _Attr(
             lambda _self: SubDeviceDescriptor.get_key_digest(_self.digest),
         ),
@@ -762,8 +746,17 @@ class SubDeviceDescriptor(Descriptor):
     def __init__(self, parent: "DeviceDescriptor", digest: "mt.hub.Digest_SubDevice"):
         self.parent = parent
         self.digest = digest
+        self.id = digest[mc.KEY_ID]  # type: ignore[assignment]
+        try:
+            self.type = SUBID_MAP_TYPE[self.id[:4]]
+        except KeyError:
+            try:
+                self.type = self.key_digest
+            except StopIteration:
+                self.type = mc.TYPE_UNKNOWN
 
     def update(self, digest: "mt.hub.Digest_SubDevice"):
+        assert digest[mc.KEY_ID] == self.id
         self.digest = digest
 
     @override

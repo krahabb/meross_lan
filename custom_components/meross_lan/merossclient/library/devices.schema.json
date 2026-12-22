@@ -25,6 +25,12 @@
             },
             "is_refoss": {
                 "type": "boolean"
+            },
+            "subid_prefix": {
+                "type": "string"
+            },
+            "key_digest": {
+                "type": "string"
             }
         },
         "allOf": [

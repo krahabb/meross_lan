@@ -28,7 +28,7 @@ class SensorSubDevice(SubDevice):
             self._parse_digest_(payload[self.key_digest])
 
 
-class gs559(SensorSubDevice, MappingParser):
+class smokeAlarm(SensorSubDevice, MappingParser):
 
     class StatusEnumParser(EnumParser):
         _INIT_options_map = {
@@ -103,6 +103,10 @@ class gs559(SensorSubDevice, MappingParser):
     }
 
     __slots__ = SensorSubDevice._calc_slots(bases=(MappingParser,))
+
+
+gs559 = smokeAlarm
+ma151 = smokeAlarm
 
 
 class ms100(SensorSubDevice):
@@ -357,7 +361,7 @@ class ms130(ms100):
         self._update_sensors(payload[mc.KEY_TEMP], payload[mc.KEY_HUMI])
 
 
-class ms200(SensorSubDevice, BinarySensorParser):
+class doorWindow(SensorSubDevice, BinarySensorParser):
     NS_HUB = (mn_h.Appliance_Hub_Sensor_DoorWindow,)
     _INIT_key_value = BinarySensorParser.KeyValue(mc.KEY_STATUS)
     _attr_device_class = BinarySensorParser.DeviceClass.WINDOW
@@ -369,7 +373,10 @@ class ms200(SensorSubDevice, BinarySensorParser):
         return f"{self.parent.id}_{self.id}_window"
 
 
-class ms400(SensorSubDevice, BinarySensorParser):
+ms200 = doorWindow
+
+
+class waterLeak(SensorSubDevice, BinarySensorParser):
     NS_HUB = (mn_h.Appliance_Hub_Sensor_WaterLeak,)
     _INIT_key_value = BinarySensorParser.KeyValue(mc.KEY_LATESTWATERLEAK)
     _attr_device_class = BinarySensorParser.DeviceClass.SAFETY
@@ -379,3 +386,7 @@ class ms400(SensorSubDevice, BinarySensorParser):
     @cached_property
     def unique_id(self) -> str | None:
         return f"{self.parent.id}_{self.id}_waterleak"
+
+
+ms400 = waterLeak
+ms405 = waterLeak
