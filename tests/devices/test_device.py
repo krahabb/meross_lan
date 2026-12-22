@@ -1,12 +1,10 @@
 """Test various Device apis both from merossclient.device.Device and from meross_lan.helpers.device.Device."""
 
-from datetime import timedelta
-import logging
 from json import dumps as json_dumps, loads as json_loads
+import logging
 
 import aiohttp
 from homeassistant.core import HomeAssistant
-from homeassistant.util import dt as dt_util
 import pytest
 
 from custom_components.meross_lan import const as mlc
@@ -22,7 +20,7 @@ from tests import const as tc, helpers
 
 
 async def test_poll_with_handler_added_while_polling(
-    request, hass: "HomeAssistant", caplog: pytest.LogCaptureFixture
+    request, hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ):
     """
     A namespace handler might be added while the polling loop is awaiting (e.g. when
@@ -64,7 +62,7 @@ async def test_poll_with_handler_added_while_polling(
                 assert "dictionary changed size" not in record.getMessage()
 
 
-async def test_device_timedelta_ignores_zero_timestamp(request, hass: "HomeAssistant"):
+async def test_device_timedelta_ignores_zero_timestamp(request, hass: HomeAssistant):
     """
     A received message carrying a 0 (invalid) header timestamp must not be accounted
     in the device timestamp/timedelta tracking (a single one would otherwise add
@@ -114,7 +112,7 @@ def _ha_mqtt_publish_failure(message: str):
 
 async def test_async_connect_no_warning_when_other_transport_succeeds(
     request,
-    hass: "HomeAssistant",
+    hass: HomeAssistant,
     hamqtt_mock: helpers.HAMQTTMocker,
     caplog: pytest.LogCaptureFixture,
 ):
@@ -143,7 +141,7 @@ async def test_async_connect_no_warning_when_other_transport_succeeds(
 
 async def test_async_connect_warnings_when_all_transports_fail(
     request,
-    hass: "HomeAssistant",
+    hass: HomeAssistant,
     hamqtt_mock: helpers.HAMQTTMocker,
     caplog: pytest.LogCaptureFixture,
 ):
@@ -170,9 +168,7 @@ async def test_async_connect_warnings_when_all_transports_fail(
         )
         await device_context.async_setup()
         device = device_context.device
-        await device_context.time_mock.async_tick(
-            timedelta(seconds=mlc.PARAM_COLDSTARTPOLL_DELAY)
-        )
+        await device_context.time_mock.async_tick(mlc.PARAM_COLDSTARTPOLL_DELAY)
         assert not device.is_connected
         warnings = _async_connect_warnings(caplog)
         assert {record.getMessage().split(":", 1)[0] for record in warnings} >= {
@@ -183,7 +179,7 @@ async def test_async_connect_warnings_when_all_transports_fail(
             caplog.records.remove(record)
 
 
-async def test_async_configure_timezone(request, hass: "HomeAssistant"):
+async def test_async_configure_timezone(request, hass: HomeAssistant):
     """
     Verify timezone configuration works (useful to cover #687)
     """
@@ -210,7 +206,9 @@ def _patch_emulator_reply_from(device_context: helpers.DeviceContext, from_: str
 
     def _handle_forged(data):
         emulator.handle = _handle  # one shot
-        response = json_loads(_handle(data))
+        response = _handle(data)
+        assert response
+        response = json_loads(response)
         response[mc.KEY_HEADER][mc.KEY_FROM] = from_
         response[mc.KEY_HEADER].pop(mc.KEY_UUID, None)
         return json_dumps(response)
@@ -219,7 +217,7 @@ def _patch_emulator_reply_from(device_context: helpers.DeviceContext, from_: str
 
 
 async def test_http_reply_with_empty_uuid_is_transient(
-    request, hass: "HomeAssistant", caplog: pytest.LogCaptureFixture
+    request, hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ):
     """
     Some firmwares (mss310 fw 2.1.16) occasionally reply over HTTP with an empty
@@ -246,7 +244,7 @@ async def test_http_reply_with_empty_uuid_is_transient(
 
 
 async def test_http_uuid_mismatch_recovers(
-    request, hass: "HomeAssistant", caplog: pytest.LogCaptureFixture
+    request, hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ):
     """
     After a reply from a mismatching device over HTTP the device goes offline but
@@ -266,9 +264,9 @@ async def test_http_uuid_mismatch_recovers(
         )
         await device_context.async_poll_single()
         assert not device.is_connected
-        assert not device.http.is_connected
-        await device_context.time_mock.async_tick(timedelta(seconds=60))
-        await device_context.time_mock.async_tick(timedelta(seconds=60))
+        assert device.http and not device.http.is_connected
+        await device_context.time_mock.async_tick(60)
+        await device_context.time_mock.async_tick(60)
         assert device.is_connected
         for record in [
             record for record in caplog.records if "Wrong device" in record.getMessage()
