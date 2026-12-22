@@ -2,7 +2,7 @@
 A collection of typing definitions for payloads in Appliance.Hub.*
 """
 
-from . import NotRequired, TypedDict
+from typing import Literal, NotRequired, TypedDict
 from .. import types as mt
 
 
@@ -143,10 +143,21 @@ class _gs559(TypedDict):
     interConn: int
 
 
+class Sensor_Smoke_Event_Test(TypedDict):
+    timestamp: int
+    type: Literal[1, 2]  # 1: manual test - 2: Scheduled automatic test
+
+
+class Sensor_Smoke_Event(TypedDict):
+    test: Sensor_Smoke_Event_Test
+
+
 class Sensor_Smoke(_gs559, mt.IdPayload):
     """Appliance.Hub.Sensor.Smoke"""
 
-    pass
+    event: NotRequired[Sensor_Smoke_Event]
+    interConn: NotRequired[int]
+    status: NotRequired[int]
 
 
 class Sensor_All(mt.IdPayload):

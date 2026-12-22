@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, override
 from . import SubDevice, mc, mlc, mn, mn_h
 from ...binary_sensor import BinarySensorParser, BinarySensorSetParser
 from ...button import Button
+from ...event import EventParser
 from ...merossclient.device.handler import MappingParser
 from ...number import NumberParser
 from ...select import SelectParser
@@ -98,6 +99,7 @@ class gs559(SensorSubDevice, MappingParser):
     _INIT_parser_defs = {
         mc.KEY_STATUS: StatusEnumParser.DEF(entity_key=mc.KEY_STATUS),
         mc.KEY_INTERCONN: EnumParser.DEF(entity_key=mc.KEY_INTERCONN),
+        mc.KEY_EVENT: EventParser.DEF(event_types=["test"]),
     }
 
     __slots__ = SensorSubDevice._calc_slots(bases=(MappingParser,))
