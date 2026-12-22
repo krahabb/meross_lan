@@ -165,7 +165,9 @@ class ValveContext:
             **kwargs,
         )
 
-    async def async_get_events(self, start: datetime, end: datetime):
+    async def async_get_events(
+        self, start: datetime, end: datetime
+    ) -> list[dict[str, str]]:
         response = await self.async_service(
             haec.SERVICE_GET_EVENTS,
             {haec.EVENT_START_DATETIME: start, haec.EVENT_END_DATETIME: end},
