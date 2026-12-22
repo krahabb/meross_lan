@@ -31,7 +31,7 @@ if typing.TYPE_CHECKING:
 
     from custom_components.meross_lan.helpers.device import Device
 
-    from .helpers import DeviceContext
+    from ..helpers import DeviceContext
 
 
 # set TEST_POWER and TEST_DURATION so they produce at least
