@@ -23,7 +23,6 @@ from custom_components.meross_lan.merossclient.protocol import const as mc
 from custom_components.meross_lan.merossclient.protocol.namespaces import (
     hub as mn_h,
 )
-import emulator as emulator_module
 
 from tests import const as tc, helpers
 
@@ -40,7 +39,6 @@ T_SUMMARY = "22.5"
 T = 225
 # far from DST transitions
 MON, TUE, WED, FRI = (date(2026, 6, day) for day in (15, 16, 17, 19))
-MTS300_TRACE = "U01234567890123456789012345678925-Kpippo-mts300.json.txt"
 
 
 def _insert(day, begin, end, temperature=T, **kwargs):
@@ -380,13 +378,8 @@ async def test_calendar_device_error(request, hass: "HomeAssistant"):
 
 
 async def test_calendar_mts300_readonly(request, hass: "HomeAssistant"):
-    emulator = emulator_module.build_emulator(
-        tc.EMULATOR_TRACES_PATH + MTS300_TRACE,
-        key=tc.MOCK_KEY,
-        uuid=tc.MOCK_DEVICE_UUID,
-    )
     async with helpers.DeviceContext(
-        request, hass, emulator, auto_poll=True
+        request, hass, "mts300", auto_poll=True
     ) as context:
         climate = next(
             entity

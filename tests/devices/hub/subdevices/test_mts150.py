@@ -10,29 +10,22 @@ from custom_components.meross_lan.climate import MtsClimate
 from custom_components.meross_lan.devices.hub.mts import mts150
 from custom_components.meross_lan.merossclient.protocol import const as mc
 from custom_components.meross_lan.sensor import SensorEntity
-import emulator
 
 from tests import const as tc, helpers
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
-TRACE = "U01234567890123456789012345678912-Kpippo-msh300hk-mts150.csv"
-
 
 async def test_mts150_motor_sensors(request, hass: "HomeAssistant"):
-    device_emulator = emulator.build_emulator(
-        tc.EMULATOR_TRACES_PATH + TRACE, key=tc.MOCK_KEY, uuid=tc.MOCK_DEVICE_UUID
-    )
     async with helpers.DeviceContext(
-        request, hass, device_emulator, auto_poll=True
+        request, hass, mc.TYPE_MTS150, auto_poll=True
     ) as context:
         device = context.device
+        emulator = context.emulator
         p_mts150_digests = {
             p_subdevice[mc.KEY_ID]: p_subdevice[mc.TYPE_MTS150]
-            for p_subdevice in device_emulator.descriptor.digest[mc.KEY_HUB][
-                mc.KEY_SUBDEVICE
-            ]
+            for p_subdevice in emulator.descriptor.digest[mc.KEY_HUB][mc.KEY_SUBDEVICE]
             if mc.TYPE_MTS150 in p_subdevice
         }
         valves = [

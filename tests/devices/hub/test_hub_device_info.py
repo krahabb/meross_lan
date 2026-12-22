@@ -4,25 +4,19 @@ from unittest import mock
 import pytest
 
 from custom_components.meross_lan.merossclient.protocol import const as mc
-import emulator
 
 from tests import const as tc, helpers
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
-TRACE = "U01234567890123456789012345678912-Kpippo-msh300hk-mts150.csv"
-
 
 @pytest.mark.parametrize("as_dict", [False, True])
 async def test_hub_update_device_info_subdevices(
     request, hass: "HomeAssistant", as_dict: bool
 ):
-    device_emulator = emulator.build_emulator(
-        tc.EMULATOR_TRACES_PATH + TRACE, key=tc.MOCK_KEY, uuid=tc.MOCK_DEVICE_UUID
-    )
     async with helpers.DeviceContext(
-        request, hass, device_emulator, auto_poll=True
+        request, hass, mc.TYPE_MTS150, auto_poll=True
     ) as context:
         device = context.device
         assert device.subdevices
