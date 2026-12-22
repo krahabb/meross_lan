@@ -2,18 +2,18 @@ from functools import cached_property
 from typing import TYPE_CHECKING, override
 
 from . import SubDevice, mc, mlc, mn, mn_h
-from ...binary_sensor import BinarySensorEntity, BinarySensorParser
+from ...binary_sensor import BinarySensorParser, BinarySensorSetParser
 from ...button import Button
+from ...merossclient.device.handler import MappingParser
 from ...number import NumberParser
 from ...select import SelectParser
-from ...sensor import EnumParser, EnumSensorEntity, SensorParser
+from ...sensor import EnumParser, SensorParser
 from ..misc import DeviceCfgParser, SensorLatestXParser
 
 if TYPE_CHECKING:
     from typing import Final, TypedDict, Unpack
 
     from . import Hub
-    from ...helpers.entity import Entity
     from ...merossclient import SubDeviceDescriptor
     from ...merossclient.protocol import types as mt
 
@@ -27,120 +27,91 @@ class SensorSubDevice(SubDevice):
             self._parse_digest_(payload[self.key_digest])
 
 
-class gs559(SensorSubDevice, EnumParser):
-    """TODO: parse this PUSH: it looks like it is an sync event sent by device (see trace uuid 29)
-    when something happens.
-    "Appliance.Hub.Sensor.Smoke": {
-            "lastrequest": 0.0,
-            "lastresponse": 1771074280.071836,
-            "lastpush": {
-                "smokeAlarm": [
-                {
-                    "event": {
-                    "test": {
-                        "timestamp": 1771072443,
-                        "type": 1
-                    }
-                    },
-                    "id": "1800958E1582"
-                }
-                ]
-            },
-            "polling_epoch_next": 1771074580.071836,
-            "polling_strategy": null
-            },
-    """
+class gs559(SensorSubDevice, MappingParser):
+
+    class StatusEnumParser(EnumParser):
+        _INIT_options_map = {
+            17: "error_temperature",
+            18: "error_smoke",
+            19: "error_battery",
+            20: "error_temperature",
+            21: "error_smoke",
+            22: "error_battery",
+            23: "alarm_test",
+            24: "alarm_temperature_high",
+            25: "alarm_smoke",
+            26: "alarm_temperature_high",
+            27: "alarm_smoke",
+            170: "ok",
+        }
+
+        _attr_translation_key = "smoke_alarm_status"
+
+        ENTITY_DEFS = (
+            BinarySensorSetParser.DEF(
+                entity_key=mc.KEY_ALARM,
+                device_class=BinarySensorSetParser.DeviceClass.SAFETY,
+                values_on={23, 24, 25, 26, 27},
+            ),
+            BinarySensorSetParser.DEF(
+                entity_key=mc.KEY_ERROR,
+                device_class=BinarySensorSetParser.DeviceClass.PROBLEM,
+                values_on={17, 18, 19, 20, 21, 22},
+            ),
+            BinarySensorSetParser.DEF(
+                entity_key="muted",
+                values_on={20, 21, 22, 26, 27},
+            ),
+        )
+
+        MUTE_MAP = {17: 20, 18: 21, 19: 22, 24: 26, 25: 27, None: 170}
+
+        _AUTO_DESTROY = ("binary_sensors",)
+
+        def __init__(
+            self, *args: *EnumParser.InitArgs, **kwargs: "Unpack[EnumParser.Args]"
+        ):
+            super().__init__(*args, **kwargs)
+            self.binary_sensors = tuple(
+                entity_def(self, ns=self.ns, key_value=self.key_value)
+                for entity_def in self.ENTITY_DEFS
+            )
+            Button(self, async_press=self.async_mute, name="Mute")
+            Button(self, async_press=self.async_test, name="Test")
+
+        def update_device_value(self, device_value: int):
+            if super().update_device_value(device_value):
+                for sensor in self.binary_sensors:
+                    sensor.update_device_value(device_value)
+
+        async def async_mute(self, /):
+            await self.async_request_value(self.MUTE_MAP.get(self.ns_value, 170))
+
+        async def async_test(self, /):
+            await self.async_request_value(23)
 
     if TYPE_CHECKING:
-        STATUS_MAP: Final
-        MUTE_MAP: Final
-        STATUS_ALARM: Final[set[int]]
-        STATUS_ERROR: Final[set[int]]
-        STATUS_MUTED: Final[set[int]]
-        ENTITY_DEFS: Final[dict[str, type[Entity]]]
-
-        binary_sensor_alarm: BinarySensorEntity
-        binary_sensor_error: BinarySensorEntity
-        binary_sensor_muted: BinarySensorEntity
-        sensor_interConn: EnumSensorEntity
+        pass
 
     _INIT_ns = mn_h.Appliance_Hub_Sensor_Smoke
-    _INIT_key_value = EnumParser.KeyValue(mc.KEY_STATUS)
-    _attr_translation_key = "smoke_alarm_status"
 
-    STATUS_MAP = {
-        17: "error_temperature",
-        18: "error_smoke",
-        19: "error_battery",
-        20: "error_temperature",
-        21: "error_smoke",
-        22: "error_battery",
-        23: "alarm_test",
-        24: "alarm_temperature_high",
-        25: "alarm_smoke",
-        26: "alarm_temperature_high",
-        27: "alarm_smoke",
-        170: "ok",
-    }
-    MUTE_MAP = {17: 20, 18: 21, 19: 22, 24: 26, 25: 27, None: 170}
-    STATUS_ALARM = {23, 24, 25, 26, 27}
-    STATUS_ERROR = {17, 18, 19, 20, 21, 22}
-    STATUS_MUTED = {20, 21, 22, 26, 27}
-
-    ENTITY_DEFS = {
-        "binary_sensor_alarm": BinarySensorEntity.DEF(
-            entity_key=mc.KEY_ALARM, device_class=BinarySensorEntity.DeviceClass.SAFETY
-        ),
-        "binary_sensor_error": BinarySensorEntity.DEF(
-            entity_key=mc.KEY_ERROR, device_class=BinarySensorEntity.DeviceClass.PROBLEM
-        ),
-        "binary_sensor_muted": BinarySensorEntity.DEF(entity_key="muted"),
-        "sensor_interConn": EnumParser.DEF(entity_key=mc.KEY_INTERCONN),
+    _INIT_parser_defs = {
+        mc.KEY_STATUS: StatusEnumParser.DEF(entity_key=mc.KEY_STATUS),
+        mc.KEY_INTERCONN: EnumParser.DEF(entity_key=mc.KEY_INTERCONN),
     }
 
-    _AUTO_DESTROY = ENTITY_DEFS.keys()
-    __slots__ = SensorSubDevice._calc_slots(*_AUTO_DESTROY, bases=(EnumParser,))
-
-    def __init__(self, descriptor: "SubDeviceDescriptor", hub: "Hub", /, **kwargs):
-        SensorSubDevice.__init__(
-            self,
-            descriptor,
-            hub,
-            unique_id=f"{hub.id}_{descriptor.id}_status",  # LEGACY
-            **kwargs,
-        )
-        for key, entity_def in self.ENTITY_DEFS.items():
-            setattr(self, key, entity_def(self))
-        Button(self, async_press=self.async_mute, name="Mute")
-        Button(self, async_press=self.async_test, name="Test")
-
-    @override
-    def __call__(self, payload: "mt.hub._gs559 | mt.hub.Sensor_Smoke", /):
-        # This (being the default fall-back parser) will parse  *.Sensor.All, *Sensor.Smoke
-        # and the 'digest' payload since they have the same structure.
-        self.ns_value = value = payload[mc.KEY_STATUS]
-        self.update_native_value(self.STATUS_MAP.get(value, value))
-        self.binary_sensor_alarm.update_boolean_value(value in self.STATUS_ALARM)
-        self.binary_sensor_error.update_boolean_value(value in self.STATUS_ERROR)
-        self.binary_sensor_muted.update_boolean_value(value in self.STATUS_MUTED)
-        try:
-            self.sensor_interConn.update_device_value(payload[mc.KEY_INTERCONN])
-        except KeyError:
-            pass
-
-    async def async_mute(self, /):
-        await self.async_request_value(self.MUTE_MAP.get(self.ns_value, 170))
-
-    async def async_test(self, /):
-        await self.async_request_value(23)
+    __slots__ = SensorSubDevice._calc_slots(bases=(MappingParser,))
 
 
 class ms100(SensorSubDevice):
 
     class SensorAdjustNumber(NumberParser):
 
+        if TYPE_CHECKING:
+            ns_value: int
+
         @override
-        async def async_request_value(self, device_value, /):
+        async def async_request_value(self, device_value: int, /):
             # the SET command on NS_APPLIANCE_HUB_SENSOR_ADJUST works by applying
             # the issued value as a 'delta' to the current configured value i.e.
             # 'new adjust value' = 'current adjust value' + 'issued adjust value'

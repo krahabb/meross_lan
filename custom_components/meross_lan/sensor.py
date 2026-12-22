@@ -197,7 +197,8 @@ class EnumParser(mle.ValueParser, EnumSensorEntity):
                         **self.options_map,
                         device_value: self.native_value,
                     }
-                    self.options.append(self.native_value)  # type: ignore
+                    assert self.options is not None
+                    self.options.append(self.native_value)
             self.ns_value = device_value
             self.flush_state()
             return True

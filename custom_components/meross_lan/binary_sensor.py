@@ -5,7 +5,7 @@ from homeassistant.components import binary_sensor
 from .helpers import entity as mle
 
 if TYPE_CHECKING:
-    from typing import ClassVar, Collection, NotRequired, Unpack
+    from typing import ClassVar, Collection, NotRequired, Self, Unpack
 
     from merossclient.protocol import types as mt
 
@@ -21,6 +21,9 @@ class BinarySensorEntity(mle.BinaryEntity, binary_sensor.BinarySensorEntity):
         class Args(mle.BinaryEntity.Args):
             device_class: NotRequired[binary_sensor.BinarySensorDeviceClass | None]
 
+        @classmethod
+        def DEF(cls, **kwargs: Unpack[Args]) -> type[Self]: ...
+
     PLATFORM = binary_sensor.DOMAIN
     DeviceClass = binary_sensor.BinarySensorDeviceClass
 
@@ -33,6 +36,9 @@ class BinarySensorParser(mle.BinaryParser, BinarySensorEntity):
         class Args(BinarySensorEntity.Args, mle.BinaryParser.Args):
             pass
 
+        @classmethod
+        def DEF(cls, **kwargs: Unpack[Args]) -> type[Self]: ...
+
 
 class BinarySensorSetParser(mle.ValueParser, BinarySensorEntity):
     """Binary sensor entity automatically linked to namespace handling/parsing.
@@ -44,7 +50,10 @@ class BinarySensorSetParser(mle.ValueParser, BinarySensorEntity):
         values_on: Collection[mt.JsonType]
 
         class Args(BinarySensorEntity.Args, mle.ValueParser.Args):
-            pass
+            values_on: NotRequired[Collection[mt.JsonType]]
+
+        @classmethod
+        def DEF(cls, **kwargs: Unpack[Args]) -> type[Self]: ...
 
     _INIT_values_on = ()
     _AUTO_INIT = ("values_on",)

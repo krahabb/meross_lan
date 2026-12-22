@@ -1218,24 +1218,14 @@
 # ---
 # name: test_entities[01234567890123456789012345678909]
   dict({
-    '280000000A7F': dict({
-      'class': <class 'custom_components.meross_lan.devices.hub.ms.gs559'>,
-      'device_class': <SensorDeviceClass.ENUM: 'enum'>,
+    '280000000A7F_alarm': dict({
+      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorSetParser'>,
+      'device_class': <BinarySensorDeviceClass.SAFETY: 'safety'>,
       'index': SimpleIndexValue({
         'id': '280000000A7F',
       }),
       'key_value': ('status',),
-      'native_unit_of_measurement': None,
       'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
-      'options': None,
-      'supported_features': None,
-      'unique_id': '01234567890123456789012345678909_280000000A7F_status',
-    }),
-    '280000000A7F_alarm': dict({
-      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorEntity'>,
-      'device_class': <BinarySensorDeviceClass.SAFETY: 'safety'>,
-      'index': NoneIndexValue({
-      }),
       'supported_features': None,
       'unique_id': '01234567890123456789012345678909_280000000A7F_alarm',
     }),
@@ -1270,10 +1260,13 @@
       'unique_id': '01234567890123456789012345678909_280000000A7F_button_test',
     }),
     '280000000A7F_error': dict({
-      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorEntity'>,
+      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorSetParser'>,
       'device_class': <BinarySensorDeviceClass.PROBLEM: 'problem'>,
-      'index': NoneIndexValue({
+      'index': SimpleIndexValue({
+        'id': '280000000A7F',
       }),
+      'key_value': ('status',),
+      'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
       'supported_features': None,
       'unique_id': '01234567890123456789012345678909_280000000A7F_error',
     }),
@@ -1283,20 +1276,49 @@
       'index': SimpleIndexValue({
         'id': '280000000A7F',
       }),
-      'key_value': ('value',),
+      'key_value': ('interConn',),
       'native_unit_of_measurement': None,
-      'ns': None,
+      'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
       'options': None,
       'supported_features': None,
       'unique_id': '01234567890123456789012345678909_280000000A7F_interConn',
     }),
     '280000000A7F_muted': dict({
-      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorEntity'>,
+      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorSetParser'>,
       'device_class': None,
-      'index': NoneIndexValue({
+      'index': SimpleIndexValue({
+        'id': '280000000A7F',
       }),
+      'key_value': ('status',),
+      'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
       'supported_features': None,
       'unique_id': '01234567890123456789012345678909_280000000A7F_muted',
+    }),
+    '280000000A7F_status': dict({
+      'class': <class 'custom_components.meross_lan.devices.hub.ms.gs559.StatusEnumParser'>,
+      'device_class': <SensorDeviceClass.ENUM: 'enum'>,
+      'index': SimpleIndexValue({
+        'id': '280000000A7F',
+      }),
+      'key_value': ('status',),
+      'native_unit_of_measurement': None,
+      'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
+      'options': list([
+        'error_temperature',
+        'error_smoke',
+        'error_battery',
+        'error_temperature',
+        'error_smoke',
+        'error_battery',
+        'alarm_test',
+        'alarm_temperature_high',
+        'alarm_smoke',
+        'alarm_temperature_high',
+        'alarm_smoke',
+        'ok',
+      ]),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678909_280000000A7F_status',
     }),
     'appliance_system_debug__cloud_linkStatus': dict({
       'class': <class 'custom_components.meross_lan.devices.system_debug.SystemDebugCloudConnection'>,
@@ -3519,24 +3541,14 @@
       'supported_features': None,
       'unique_id': '01234567890123456789012345678911_160020100486_battery',
     }),
-    '28004811B776': dict({
-      'class': <class 'custom_components.meross_lan.devices.hub.ms.gs559'>,
-      'device_class': <SensorDeviceClass.ENUM: 'enum'>,
+    '28004811B776_alarm': dict({
+      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorSetParser'>,
+      'device_class': <BinarySensorDeviceClass.SAFETY: 'safety'>,
       'index': SimpleIndexValue({
         'id': '28004811B776',
       }),
       'key_value': ('status',),
-      'native_unit_of_measurement': None,
       'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
-      'options': None,
-      'supported_features': None,
-      'unique_id': '01234567890123456789012345678911_28004811B776_status',
-    }),
-    '28004811B776_alarm': dict({
-      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorEntity'>,
-      'device_class': <BinarySensorDeviceClass.SAFETY: 'safety'>,
-      'index': NoneIndexValue({
-      }),
       'supported_features': None,
       'unique_id': '01234567890123456789012345678911_28004811B776_alarm',
     }),
@@ -3571,10 +3583,13 @@
       'unique_id': '01234567890123456789012345678911_28004811B776_button_test',
     }),
     '28004811B776_error': dict({
-      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorEntity'>,
+      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorSetParser'>,
       'device_class': <BinarySensorDeviceClass.PROBLEM: 'problem'>,
-      'index': NoneIndexValue({
+      'index': SimpleIndexValue({
+        'id': '28004811B776',
       }),
+      'key_value': ('status',),
+      'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
       'supported_features': None,
       'unique_id': '01234567890123456789012345678911_28004811B776_error',
     }),
@@ -3584,20 +3599,49 @@
       'index': SimpleIndexValue({
         'id': '28004811B776',
       }),
-      'key_value': ('value',),
+      'key_value': ('interConn',),
       'native_unit_of_measurement': None,
-      'ns': None,
+      'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
       'options': None,
       'supported_features': None,
       'unique_id': '01234567890123456789012345678911_28004811B776_interConn',
     }),
     '28004811B776_muted': dict({
-      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorEntity'>,
+      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorSetParser'>,
       'device_class': None,
-      'index': NoneIndexValue({
+      'index': SimpleIndexValue({
+        'id': '28004811B776',
       }),
+      'key_value': ('status',),
+      'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
       'supported_features': None,
       'unique_id': '01234567890123456789012345678911_28004811B776_muted',
+    }),
+    '28004811B776_status': dict({
+      'class': <class 'custom_components.meross_lan.devices.hub.ms.gs559.StatusEnumParser'>,
+      'device_class': <SensorDeviceClass.ENUM: 'enum'>,
+      'index': SimpleIndexValue({
+        'id': '28004811B776',
+      }),
+      'key_value': ('status',),
+      'native_unit_of_measurement': None,
+      'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
+      'options': list([
+        'error_temperature',
+        'error_smoke',
+        'error_battery',
+        'error_temperature',
+        'error_smoke',
+        'error_battery',
+        'alarm_test',
+        'alarm_temperature_high',
+        'alarm_smoke',
+        'alarm_temperature_high',
+        'alarm_smoke',
+        'ok',
+      ]),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678911_28004811B776_status',
     }),
     'appliance_system_debug__cloud_linkStatus': dict({
       'class': <class 'custom_components.meross_lan.devices.system_debug.SystemDebugCloudConnection'>,
@@ -14115,19 +14159,6 @@
       'supported_features': <SirenEntityFeature: 15>,
       'unique_id': '01234567890123456789012345678929_0_appliance_control_alarm__event_security_value',
     }),
-    '1800958E1582': dict({
-      'class': <class 'custom_components.meross_lan.devices.hub.ms.gs559'>,
-      'device_class': <SensorDeviceClass.ENUM: 'enum'>,
-      'index': SimpleIndexValue({
-        'id': '1800958E1582',
-      }),
-      'key_value': ('status',),
-      'native_unit_of_measurement': None,
-      'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
-      'options': None,
-      'supported_features': None,
-      'unique_id': '01234567890123456789012345678929_1800958E1582_status',
-    }),
     '1800958E1582_0_appliance_control_alarm__event_demolish_value': dict({
       'class': <class 'custom_components.meross_lan.siren.Siren'>,
       'device_class': None,
@@ -14165,10 +14196,13 @@
       'unique_id': '01234567890123456789012345678929_1800958E1582_0_appliance_control_alarm__event_maSecurity_value',
     }),
     '1800958E1582_alarm': dict({
-      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorEntity'>,
+      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorSetParser'>,
       'device_class': <BinarySensorDeviceClass.SAFETY: 'safety'>,
-      'index': NoneIndexValue({
+      'index': SimpleIndexValue({
+        'id': '1800958E1582',
       }),
+      'key_value': ('status',),
+      'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
       'supported_features': None,
       'unique_id': '01234567890123456789012345678929_1800958E1582_alarm',
     }),
@@ -14203,10 +14237,13 @@
       'unique_id': '01234567890123456789012345678929_1800958E1582_button_test',
     }),
     '1800958E1582_error': dict({
-      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorEntity'>,
+      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorSetParser'>,
       'device_class': <BinarySensorDeviceClass.PROBLEM: 'problem'>,
-      'index': NoneIndexValue({
+      'index': SimpleIndexValue({
+        'id': '1800958E1582',
       }),
+      'key_value': ('status',),
+      'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
       'supported_features': None,
       'unique_id': '01234567890123456789012345678929_1800958E1582_error',
     }),
@@ -14216,20 +14253,49 @@
       'index': SimpleIndexValue({
         'id': '1800958E1582',
       }),
-      'key_value': ('value',),
+      'key_value': ('interConn',),
       'native_unit_of_measurement': None,
-      'ns': None,
+      'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
       'options': None,
       'supported_features': None,
       'unique_id': '01234567890123456789012345678929_1800958E1582_interConn',
     }),
     '1800958E1582_muted': dict({
-      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorEntity'>,
+      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorSetParser'>,
       'device_class': None,
-      'index': NoneIndexValue({
+      'index': SimpleIndexValue({
+        'id': '1800958E1582',
       }),
+      'key_value': ('status',),
+      'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
       'supported_features': None,
       'unique_id': '01234567890123456789012345678929_1800958E1582_muted',
+    }),
+    '1800958E1582_status': dict({
+      'class': <class 'custom_components.meross_lan.devices.hub.ms.gs559.StatusEnumParser'>,
+      'device_class': <SensorDeviceClass.ENUM: 'enum'>,
+      'index': SimpleIndexValue({
+        'id': '1800958E1582',
+      }),
+      'key_value': ('status',),
+      'native_unit_of_measurement': None,
+      'ns': Namespace(Appliance.Hub.Sensor.Smoke, key=smokeAlarm, index=id),
+      'options': list([
+        'error_temperature',
+        'error_smoke',
+        'error_battery',
+        'error_temperature',
+        'error_smoke',
+        'error_battery',
+        'alarm_test',
+        'alarm_temperature_high',
+        'alarm_smoke',
+        'alarm_temperature_high',
+        'alarm_smoke',
+        'ok',
+      ]),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678929_1800958E1582_status',
     }),
     'appliance_system_debug__cloud_linkStatus': dict({
       'class': <class 'custom_components.meross_lan.devices.system_debug.SystemDebugCloudConnection'>,
