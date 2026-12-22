@@ -76,9 +76,6 @@ class Hub(mld.Device):
     Specialized Device for smart hub(s) like MSH300
     """
 
-    if TYPE_CHECKING:
-        subdevices: dict[str, "SubDevice"]
-
     # We cannot define slots in this subclass because of how we install
     # this at runtime over a standard Device class instance (already created)
     # Any slot should then be declared in Device.

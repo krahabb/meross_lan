@@ -44,6 +44,7 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
+    from ..devices.hub import Hub, SubDevice
     from ..merossclient import Descriptor
     from ..merossclient.protocol import types as mt
     from ..merossclient.protocol.types import MerossPayloadType, MerossRequestType
@@ -90,7 +91,6 @@ class BaseDevice(device.PhysicalDevice):
     """
 
     if TYPE_CHECKING:
-        from ..devices.hub import Hub
 
         parent: Final[Hub | ComponentApi]  # type: ignore[override]
 
@@ -309,6 +309,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         bluetooth: Final[ComponentApi.BTClient | None]  # type: ignore[override]
         http: Final[Http | None]  # type: ignore[override]
         mqtt: Final[MQTTConnection.Client | None]  # type: ignore[override]
+        subdevices: Final[dict[str, SubDevice]]  # type: ignore[override]
 
         TRACE_ABILITY_EXCLUDE: ClassVar[tuple[str, ...]]
         """ When tracing we enumerate appliance abilities to get insights on payload structures

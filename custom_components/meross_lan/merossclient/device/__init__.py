@@ -130,7 +130,7 @@ class Device(PhysicalDevice):
         clients: Final[Mapping[Transport, AbstractClient]]
         """clients can be useful for client classes to inspect the property without allowing any modification.
         Protection is apparent only since it is not really a readonly dict...."""
-        subdevices: dict[str, "SubDevice"]
+        subdevices: Final[dict[str, "SubDevice"]]
         ns_handlers: Final[dict[mn.Namespace, NamespaceHandler]]
         handler_all: Final[NamespaceHandler]
 
