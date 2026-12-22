@@ -98,15 +98,12 @@ async def test_device_diagnostics(request, hass: "HomeAssistant"):
         ) as context:
 
             context.dump_ns_handlers()
-            context.time_mock.warp(
+            async with context.time_mock.async_warp_ex(
                 tick=context.device.PARAM_TRACING_ABILITY_POLL_TIMEOUT
-            )
-            try:
+            ):
                 diagnostic = await async_get_device_diagnostics(
                     hass, context.config_entry, None
                 )
-            finally:
-                await context.time_mock.async_stopwarp()
 
             assert diagnostic["version"] == mlc.CONF_TRACE_VERSION
             assert diagnostic["config"].keys() == context.config_entry.data.keys()

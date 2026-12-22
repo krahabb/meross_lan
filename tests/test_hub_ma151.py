@@ -74,13 +74,8 @@ async def test_ma151_smokeAlarm_event(
         helpers.async_fire_mqtt_message(
             hass, topic_publish, message_smakealarm_event.json
         )
-        # TODO: wrap this in an asynccontextmanager of its own so that it is
-        # well behaving together with async_stopwarp
-        context.time_mock.warp(tick=0.1)
-        try:
+        async with context.time_mock.async_warp_ex(tick=0.1):
             await hass.async_block_till_done()
-        finally:
-            await context.time_mock.async_stopwarp()
 
         entity_event = device.entities[f"{ma151_subid}_{ns.slug}__event"]
         assert isinstance(entity_event, EventParser)

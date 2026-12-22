@@ -363,7 +363,8 @@ class TimeMocker(contextlib.AbstractContextManager):
             dt_next = dt_next + tick
             yield dt_now
 
-    def warp(self, tick: float | int | timedelta = 0.5):
+    @contextlib.asynccontextmanager
+    async def async_warp_ex(self, tick: float | int | timedelta = 0.5):
         """
         starts an asynchronous task in an executor which manipulates our
         freze_time so the time passes and get advanced to
@@ -387,12 +388,12 @@ class TimeMocker(contextlib.AbstractContextManager):
 
         self._warp_run = True
         self._warp_task = self.hass.async_add_executor_job(_warp)
-
-    async def async_stopwarp(self):
-        assert self._warp_task
-        self._warp_run = False
-        await self._warp_task
-        self._warp_task = None
+        try:
+            yield
+        finally:
+            self._warp_run = False
+            await self._warp_task
+            self._warp_task = None
 
 
 class LogManager:
