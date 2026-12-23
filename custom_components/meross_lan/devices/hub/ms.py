@@ -84,6 +84,7 @@ class smokeAlarm(SensorSubDevice, MappingParser):
             if super().update_device_value(device_value):
                 for sensor in self.binary_sensors:
                     sensor.update_device_value(device_value)
+                return True
 
         async def async_mute(self, /):
             await self.async_request_value(self.MUTE_MAP.get(self.ns_value, 170))
