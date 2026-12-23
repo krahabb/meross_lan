@@ -560,7 +560,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             },
         ),
         mn.hub.Appliance_Hub_Exception: FACTORY_DEFAULT_NOPOLL,
-        mn.hub.Appliance_Hub_ExtraInfo: FACTORY_IGNORE,
+        mn.hub.Appliance_Hub_ExtraInfo: FACTORY_DEFAULT,
         mn.hub.Appliance_Hub_Online: FACTORY_DEFAULT_NOPOLL,
         mn.hub.Appliance_Hub_PairSubDev: NamespaceHandler.Factory(
             ".devices.hub.namespace_init_appliance_hub_pairsubdev"
@@ -1390,7 +1390,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
     def _handle_Appliance_Mcu_Firmware(self, message: MerossMessage, /):
         self.descriptor.mcu = message.payload[mc.KEY_FIRMWARE]
         if self.update_firmware:
-            self.update_firmware.flush_state()
+            self.update_firmware.refresh_state()
 
     _handle_Appliance_Mcu_Hp110_Firmware = _handle_Appliance_Mcu_Firmware
 
@@ -1421,7 +1421,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             if oldfirmware.get("version") != descr.fw_version:
                 self.update_device_registry(sw_version=descr.fw_version)
                 if self.update_firmware:
-                    self.update_firmware.flush_state()
+                    self.update_firmware.refresh_state()
             if not self.config.get(mlc.CONF_HOST):
                 self._update_host(descr.innerIp)
         elif oldtimezone != descr.timezone:
@@ -1724,7 +1724,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                             )
             # check for firmware updates too
             if not self.update_firmware:
-                self.update_firmware = UpdateEntity(self, self)
+                self.update_firmware = UpdateEntity(self, self, True)
             self.update_firmware.update_latest_version(
                 profile.get_latest_version(self.descriptor)
             )

@@ -79,6 +79,17 @@ class Hub(mld.Device):
     # We cannot define slots in this subclass because of how we install
     # this at runtime over a standard Device class instance (already created)
     # Any slot should then be declared in Device.
+    if TYPE_CHECKING:
+        subdevices_upgrade: frozenset[str]
+        """Set of known subdevice types supporting firmware upgrade through this Hub.
+        The set is populated when querying Appliance.Hub.ExtraInfo which may not be supported
+        in some legacy Hubs (msh300hk - some versions). For this (rare?) cases the set will remain
+        empty thus preventing any firmware update. In theory there might be some euristics allowing
+        to detect if the upgrade could be supported depending on Hub version and subdevice type
+        but that's too much."""
+
+    # This is a 'default' overwitten in any instance querying Appliance.Hub.ExtraInfo
+    subdevices_upgrade = frozenset()
 
     @override
     async def async_init(self, /):
@@ -259,6 +270,19 @@ class Hub(mld.Device):
         super()._handle_Appliance_System_All(message)
         self.parse_digest(self.descriptor.digest[mc.KEY_HUB])
 
+    def _handle_Appliance_Hub_ExtraInfo(self, message: "MerossMessage", /):
+        self.subdevices_upgrade = frozenset(
+            extrainfo_subdev[mc.KEY_TYPE]
+            for extrainfo_subdev in message.payload[mc.KEY_EXTRAINFO][
+                mc.KEY_UPGRADESUBDEVS
+            ]
+        )
+        for subdevice in self.subdevices.values():
+            if subdevice.update_firmware:
+                subdevice.update_firmware.supports_install(
+                    subdevice.descriptor.type in self.subdevices_upgrade
+                )
+
     async def _async_build_subdevice(
         self,
         descriptor: "SubDeviceDescriptor",
@@ -425,7 +449,10 @@ class SubDevice(mld.BaseDevice, device.SubDevice, device.NamespaceParser):
             name=subdevice_info.get(mc.KEY_SUBDEVICENAME) or descriptor.productname,
         )
         if not self.update_firmware:
-            self.update_firmware = UpdateEntity(self, self.parent)
+            self.update_firmware = UpdateEntity(
+                self, self.parent, descriptor.type in self.parent.subdevices_upgrade
+            )
+
         self.update_firmware.update_latest_version(
             profile.get_latest_version(descriptor)
         )
@@ -552,7 +579,7 @@ class SubDevice(mld.BaseDevice, device.SubDevice, device.NamespaceParser):
             hw_version=descriptor.hw_version, sw_version=descriptor.fw_version
         )
         if self.update_firmware:
-            self.update_firmware.flush_state()
+            self.update_firmware.refresh_state()
 
     def _hub_parse(self, key: str, payload: dict, /):
         """Heuristic subdevice parsing system. This will be eventually removed

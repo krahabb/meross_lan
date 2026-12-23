@@ -44,8 +44,9 @@ Appliance_Hub_Exception = mn.ns(
     "Appliance.Hub.Exception", mc.KEY_EXCEPTION, -1, mn.PSQ, mn.IDX_ID, mn.C_INF
 )
 Appliance_Hub_ExtraInfo = mn.ns(
-    "Appliance.Hub.ExtraInfo", "extraInfo", -1, mn.G_D, mn.C_INF
-)  # upgrade info for subdevices
+    "Appliance.Hub.ExtraInfo", "extraInfo", 400, mn.G_D, mn.C_CON
+)  # upgrade info for subdevices (this only looks different through hub fw versions)
+# This looks like appearing on Hub msh300hk latest versions (4.0.0 maybe) and msh400/450
 Appliance_Hub_Mts100_Adjust = mn.ns(
     "Appliance.Hub.Mts100.Adjust", mc.KEY_ADJUST, 40, GETSET_ID, mn.C_CFG
 )

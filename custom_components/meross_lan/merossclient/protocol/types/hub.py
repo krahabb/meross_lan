@@ -137,7 +137,7 @@ class Sensor_TempHum(_ms100, mt.IdPayload):
     sample: list[list[int]]  # [temperature, humidity, startTime, endTime]
 
 
-class _gs559(TypedDict):
+class _smokeAlarm(TypedDict):
     status: int
     lmTime: int
     interConn: int
@@ -152,7 +152,7 @@ class Sensor_Smoke_Event(TypedDict):
     test: Sensor_Smoke_Event_Test
 
 
-class Sensor_Smoke(_gs559, mt.IdPayload):
+class Sensor_Smoke(_smokeAlarm, mt.IdPayload):
     """Appliance.Hub.Sensor.Smoke"""
 
     event: NotRequired[Sensor_Smoke_Event]
@@ -169,7 +169,7 @@ class Sensor_All(mt.IdPayload):
 class Sensor_All_gs559(Sensor_All):
     """Appliance.Hub.Sensor.All for gs559(smokeAlarm) subdevice."""
 
-    smokeAlarm: _gs559
+    smokeAlarm: _smokeAlarm
 
 
 class _Sensor_AllSample(TypedDict):
@@ -220,7 +220,7 @@ class Water(SubIdPayload):
     onoff: int  # 1: on, 2: off
 
 
-class _ms130(TypedDict):
+class _tempHumi(TypedDict):
     latestTime: int
     temp: int
     humi: int
@@ -261,16 +261,16 @@ class Digest_SubDevice(_Online, ToggleX, mt.IdPayload):
     mts100: NotRequired[_mts100v3]
     mts100v3: NotRequired[_mts100v3]
     mts150: NotRequired[_mts150]
-    smokeAlarm: NotRequired[_gs559]
+    smokeAlarm: NotRequired[_smokeAlarm]
     tempHum: NotRequired[mt.JsonDict]
-    tempHumi: NotRequired[_ms130]
+    tempHumi: NotRequired[_tempHumi]
     waterLeak: NotRequired[mt.JsonDict]
 
 
 class Digest_gs559(Digest_SubDevice):
     """Digest payload for smoke subdevice."""
 
-    smokeAlarm: _gs559
+    smokeAlarm: _smokeAlarm
 
 
 class Digest_ms100(Digest_SubDevice):
@@ -282,7 +282,7 @@ class Digest_ms100(Digest_SubDevice):
 class Digest_ms130(Digest_SubDevice):
     """Digest payload for ms130 subdevice."""
 
-    tempHumi: _ms130
+    tempHumi: _tempHumi
 
 
 class Digest_mts100v3(Digest_SubDevice):
@@ -314,3 +314,12 @@ class Digest(TypedDict):
     workChl: NotRequired[int]
     curChl: NotRequired[int]
     subdevice: list[Digest_SubDevice]
+
+
+class _ExtraInfo_SubDev(TypedDict):
+    type: str  # Hub subdevice type
+
+
+class ExtraInfo(TypedDict):
+    upgradeSubDevs: list[_ExtraInfo_SubDev]  # List of subdev types supporting upgrade
+    subDevs: NotRequired[list[_ExtraInfo_SubDev]]

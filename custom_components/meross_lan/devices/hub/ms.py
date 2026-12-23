@@ -356,7 +356,7 @@ class ms130(ms100):
             assert ke.args[0] == mn.Appliance_Config_DeviceCfg
 
     @override
-    def __call__(self, payload: "mt.hub._ms130", /):
+    def __call__(self, payload: "mt.hub._tempHumi", /):
         # Parses the 'digest' payload.
         self._update_sensors(payload[mc.KEY_TEMP], payload[mc.KEY_HUMI])
 

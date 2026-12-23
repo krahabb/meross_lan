@@ -28,12 +28,12 @@ class UpdateEntity(Entity, update.UpdateEntity):
 
     PLATFORM = update.DOMAIN
     DeviceClass = update.UpdateDeviceClass
+    EntityFeature = update.UpdateEntityFeature
 
     _INIT_entity_key = "firmware_update"
 
     _attr_device_class = update.UpdateDeviceClass.FIRMWARE
     _attr_entity_category = Entity.EntityCategory.DIAGNOSTIC
-    _attr_supported_features = update.UpdateEntityFeature.INSTALL
 
     __slots__ = (
         "device",
@@ -41,16 +41,24 @@ class UpdateEntity(Entity, update.UpdateEntity):
         "installed_version",
         "latest_version",
         "release_summary",
+        "supported_features",
         "title",
     )
 
-    def __init__(self, device: "BaseDevice", parent: "Device", /):
+    def __init__(
+        self, device: "BaseDevice", parent: "Device", supports_install: bool, /
+    ):
         self.device = device
         self.latest_version_info = None
         self.title = device.display_name
         self.installed_version = device.descriptor.fw_version
         self.latest_version = None
         self.release_summary = None
+        self.supported_features = (
+            update.UpdateEntityFeature.INSTALL
+            if supports_install
+            else update.UpdateEntity._attr_supported_features
+        )
         Entity.__init__(
             self,
             device.id if device is not parent else None,
@@ -59,11 +67,23 @@ class UpdateEntity(Entity, update.UpdateEntity):
             name=device.display_name,  # Useful when not linking to a device (#782)
         )
 
+    def supports_install(self, enable: bool, /):
+        _feature_install = update.UpdateEntityFeature.INSTALL
+        if enable:
+            if _feature_install not in self.supported_features:
+                self.supported_features |= _feature_install
+                self.flush_state()
+        else:
+            if _feature_install in self.supported_features:
+                self.supported_features &= ~_feature_install
+                self.flush_state()
+
     def update_latest_version(self, latest_version_info: "LatestVersionType | None"):
         self.latest_version_info = latest_version_info
-        self.flush_state()
+        self.refresh_state()
 
-    def flush_state(self):
+    def refresh_state(self):
+        """Called when the descriptor changes (like hw/fw fixes/refreshes)"""
         if self.latest_version_info:
             self.installed_version, self.latest_version, self.release_summary = (
                 self.device.descriptor.get_upgrade_info(self.latest_version_info)
@@ -72,7 +92,7 @@ class UpdateEntity(Entity, update.UpdateEntity):
             self.installed_version = self.latest_version = (
                 self.device.descriptor.fw_version
             )
-        Entity.flush_state(self)
+        self.flush_state()
 
     async def async_install(self, *args, **kwargs):
         device = self.device
