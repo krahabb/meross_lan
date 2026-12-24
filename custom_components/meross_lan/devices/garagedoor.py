@@ -333,7 +333,7 @@ class GarageDoor(Cover.RestoreEntity, Cover):
 
     # interface: self
     async def async_request_position(self, open_request: int, /):
-        self._transition_cancel()
+        # Keep tracking any previous movement until this request succeeds.
         response = await self.async_request_payload({mc.KEY_OPEN: open_request})
         """
         example (historical) payload in SETACK:
