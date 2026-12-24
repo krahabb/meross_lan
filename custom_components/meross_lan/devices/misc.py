@@ -150,11 +150,6 @@ class LedMode(SelectParser):
 
 class SensorLatestParser(MappingParser):
 
-    if TYPE_CHECKING:
-        parent: Final[Device]  # type: ignore[override]
-        _INIT_parser_defs: ClassVar[Mapping[str, type[SensorParser]]]
-        parser_defs: Mapping[str, type[SensorParser]]
-
     _INIT_parser_defs = {
         mc.KEY_HUMI: Mts200HumiSensor.DEF(
             **SensorParser.HUMIDITY_ARGS
@@ -190,9 +185,7 @@ class SensorLatestXParser(MappingParser):
 
     if TYPE_CHECKING:
         parent: Final[Device]  # type: ignore[override]
-        _INIT_parser_defs: ClassVar[Mapping[str, type[SensorParser]]]
-        parser_defs: Mapping[str, type[SensorParser]]
-        parsers: Final[dict[str, ValueParser]]  # type: ignore[override]
+        parser_defs: Final[Mapping[str, type[SensorParser]]]  # type: ignore[override]
 
         class Args(MappingParser.Args):
             parsers: NotRequired[dict[str, ValueParser]]

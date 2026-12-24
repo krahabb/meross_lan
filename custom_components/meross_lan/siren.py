@@ -72,7 +72,6 @@ class ControlAlarm(MappingParser):
 
     HANDLER_CHANNELS = (0,)
 
-    _INIT_excluded_keys = MappingParser._INIT_excluded_keys + ("source",)
     _INIT_parser_defs = {
         mc.KEY_EVENT: {
             _key: {mc.KEY_VALUE: Siren.DEF(name=f"{_key.capitalize()} event")}

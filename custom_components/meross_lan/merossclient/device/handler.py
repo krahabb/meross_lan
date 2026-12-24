@@ -1,6 +1,6 @@
 from bisect import insort_right
 from functools import cached_property
-from typing import TYPE_CHECKING, final, override
+from typing import TYPE_CHECKING, Any, final, override
 
 from .. import async_import_module, extract_dict_payloads, logging, merge_dicts
 from ..protocol import const as mc, namespaces as mn
@@ -10,6 +10,7 @@ if TYPE_CHECKING:
         Any,
         Callable,
         ClassVar,
+        Container,
         Coroutine,
         Final,
         Iterable,
@@ -1564,37 +1565,53 @@ class MappingParser(ValueParser):
 
     if TYPE_CHECKING:
         _INIT_parsers: ClassVar[Callable[[], dict]]
-        parsers: dict[str, ValueParser]
-        _INIT_excluded_keys: ClassVar[tuple[str, ...]]
-        excluded_keys: tuple[str, ...]
+        parsers: Final[dict[str, ValueParser]]  # type: ignore[assignment]
+
+        _INIT_excluded_keys: ClassVar[set[str]]
+        excluded_keys: set[str]
         """List of well-known keys which are to be excluded from mapping since they're generally
-        'structural' keys and/or not carrying meaningful data."""
+        'structural' keys and/or not carrying meaningful data. This is set at initialization
+        from kwargs or _INIT_excluded_keys. When, parsing a key for which no parser is yet defined,
+        the parser_defs lookup returns 'None', the initial set is saved to __excluded_keys and used
+        in case of nesting MappingParser while the excluded_keys attribute is initialized with a new
+        set allowing to be populated by all None-valued keys in parser_defs at the current level.
+        This way, excluded_keys configured at init time are always meant to be excluded in
+        any (nested) level of the message payload."""
+        __excluded_keys: set[str]
+        """Saved reference to the keys to be excluded at any level (excluded_keys from kwargs) and
+        propagated down to nested MappingParsers."""
+
         type ParserType = type[ValueParser]
-        type SimpleParserDefs = Mapping[str, ParserType]
-        type NestedParserDefs = Mapping[str, ParserType | SimpleParserDefs]
-        type ParserDefs = Mapping[str, ParserType | SimpleParserDefs | NestedParserDefs]
+        type SimpleParserDefs = Mapping[str, ParserType | None]
+        type NestedParserDefs = Mapping[str, ParserType | SimpleParserDefs | None]
+        type ParserDefs = Mapping[
+            str, ParserType | SimpleParserDefs | NestedParserDefs | None
+        ]
         """This typedef supports 2 levels of nesting."""
         _INIT_parser_defs: ClassVar[ParserDefs]
-        parser_defs: ParserDefs
+        parser_defs: Final[ParserDefs]  # type: ignore[assignment]
         """Mapping between payload keys and a specialized ValueParser class to be used to parse the
         value associated with that key. This is used to automatically create the proper ValueParser
         when a the key is found in the payload.
         The actual parser_defs syntax, allows to define nested levels of parsing by simply nesting
         the parser definitions in a dict. When this happens, the MappingParser will automatically
-        create a nested MappingParser to handle the inner level(s) of the payload."""
-        _INIT_parser_def: ClassVar[Callable[[], ParserType]]
-        parser_def: ParserType
+        create a nested MappingParser to handle the inner level(s) of the payload.
+        To explicitly disable/ignore parsing for a key, set the value to None."""
+
+        _INIT_fallback_parser_def: ClassVar[Callable[[], ParserType] | None]
+        fallback_parser_def: ParserType | None
         """This is a fallback parser definition to be used when no specific parser_def is found
-        for a key in the payload. This is useful for debugging/dumping purposes."""
+        for a key in the payload. This is useful for debugging/dumping purposes.
+        Setting to None will disable the fallback and ignore any unknown (no parser_def) key parsing."""
 
         class Args(ValueParser.Args):
-            excluded_keys: NotRequired[tuple[str, ...]]
             parsers: NotRequired[dict[str, ValueParser]]
             """Pre-initialized parsers to be used by this handler.
             This is useful when we want to pre-create the parsers for this handler
             and not rely on the 'lazy' initialization done in payload parsing."""
+            excluded_keys: NotRequired[set[str]]
             parser_defs: NotRequired[MappingParser.ParserDefs]
-            parser_def: NotRequired[MappingParser.ParserType]
+            fallback_parser_def: NotRequired[MappingParser.ParserType | None]
 
         def __init__(self, *args, **kwargs: Unpack[Args]): ...
 
@@ -1602,7 +1619,7 @@ class MappingParser(ValueParser):
         def DEF(cls, **kwargs: Unpack[Args]) -> type[Self]: ...
 
     _INIT_parsers = dict
-    _INIT_excluded_keys = (
+    _INIT_excluded_keys = {
         mc.KEY_ID,
         mc.KEY_SUBID,
         mc.KEY_CHANNEL,
@@ -1610,15 +1627,21 @@ class MappingParser(ValueParser):
         mc.KEY_LMTIME_,
         mc.KEY_TIMESTAMP,
         mc.KEY_TIMESTAMPMS,
-    )
-    _INIT_parser_def = lambda *args: ValueParser
+    }
+    # By default we will automatically skip parsing undefined keys in payload
+    # but we can install an explicit fallback parser this way:
+    # ...
+    # _INIT_fallback_parser_def = lambda *args: ValueParser
+    # ...
+    # or pass along 'fallback_parser_def' in constructor.
+    _INIT_fallback_parser_def = None
     _INIT_key_value = ValueParser.KeyValue()
 
     _AUTO_INIT = (
         "parsers",
         "excluded_keys",
         "parser_defs",
-        "parser_def",
+        "fallback_parser_def",
     )
 
     def shutdown(self):
@@ -1628,53 +1651,63 @@ class MappingParser(ValueParser):
     @override
     def __call__(self, payload: "mt.JsonMapping", /):
         self.ns_value = payload
-        for key in (k for k in payload if k not in self.excluded_keys):
+        for key, value in payload.items():
+            if key in self.excluded_keys:
+                continue
             try:
-                self.parsers[key].update_device_value(payload[key])
+                self.parsers[key].update_device_value(value)
             except Exception as e:
                 if key not in self.parsers:  # surely a KeyError
-                    key_payload = payload[key]
-                    key_value = self.key_value.chain(key)
+                    parser_def: (
+                        "MappingParser.ParserType | MappingParser.ParserDefs | None"
+                    )
                     try:
-                        parser_def: "MappingParser.ParserType" = self.parser_defs[key]  # type: ignore[assignment]
+                        parser_def = self.parser_defs[key]
                     except KeyError:
                         # No def provided: setup a fallback default parsing engine
-                        if type(key_payload) is dict:
-                            parser_def = MappingParser
-                        elif type(key_payload) is list:
-                            # parser_def = MappingParser  # FIXME: setup list parsing
-                            parser_def = self.parser_def
-                        else:
-                            parser_def = self.parser_def
+                        if parser_def := self.fallback_parser_def:
+                            if type(value) is dict:
+                                parser_def = {}
+                            # FIXME: setup list parsing
+                            # elif type(value) is list:
+                            #    parser_def = self.fallback_parser_def
+
+                    if parser_def is None:
+                        if not "__excluded_keys" in self.__dict__:
+                            self.__excluded_keys = self.excluded_keys
+                            self.excluded_keys = set(self.excluded_keys)
+                        self.excluded_keys.add(key)
+                        continue
+
+                    if callable(parser_def):
+                        # Using callable check since parser_def is typically a ValueParser.Def (dict)
+                        # but its purpose is to be used as a constructor-like callable
                         parser = parser_def(
-                            self.index.value,
+                            self.index.value,  # FIXME: use a 'sibling' construction semantic
                             self.parent,
                             ns=self.ns,
                             index=self.index,
-                            key_value=key_value,
+                            key_value=self.key_value.chain(key),
                         )
                     else:
-                        if type(parser_def) is dict:
-                            parser = MappingParser(
-                                self.index.value,  # FIXME: use a 'sibling' construction semantic
-                                self.parent,
-                                ns=self.ns,
-                                index=self.index,
-                                key_value=key_value,
-                                excluded_keys=self.excluded_keys,
-                                parser_defs=parser_def,  # type: ignore
-                                parser_def=self.parser_def,
-                            )
-                        else:
-                            parser = parser_def(
-                                self.index.value,  # FIXME: use a 'sibling' construction semantic
-                                self.parent,
-                                ns=self.ns,
-                                index=self.index,
-                                key_value=key_value,
-                            )
+                        parser = MappingParser(
+                            self.index.value,  # FIXME: use a 'sibling' construction semantic
+                            self.parent,
+                            ns=self.ns,
+                            index=self.index,
+                            key_value=self.key_value.chain(key),
+                            excluded_keys=self.__dict__.get(
+                                "__excluded_keys", self.excluded_keys
+                            ),
+                            parser_defs=parser_def,
+                            fallback_parser_def=self.fallback_parser_def,
+                        )
+
                     self.parsers[key] = parser
-                    parser.update_device_value(key_payload)
+                    # There are some ValueParser implementations that still don't process
+                    # ns_value in construction (MappingParser for instance - but other too)
+                    # so we need to explicitly forward payload value after construction.
+                    parser.update_device_value(value)
                 else:
                     self.log_exception(
                         self.WARNING,
