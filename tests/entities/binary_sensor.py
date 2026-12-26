@@ -1,11 +1,11 @@
 from homeassistant.components import binary_sensor as haec
 
-from custom_components.meross_lan.binary_sensor import BinarySensorEntity
+from custom_components.meross_lan.binary_sensor import (
+    BinarySensorEntity,
+    BinarySensorParser,
+)
 from custom_components.meross_lan.devices import garagedoor as gd, system_debug
 from custom_components.meross_lan.devices.hub import ms, mst
-from custom_components.meross_lan.devices.thermostat import (
-    MtsWindowOpened,
-)
 from custom_components.meross_lan.devices.thermostat.mts960 import Mts960Climate
 from custom_components.meross_lan.merossclient.protocol import (
     const as mc,
@@ -38,7 +38,7 @@ class EntityTest(EntityComponentTest):
             BinarySensorEntity,
         ],
         mn_t.Appliance_Control_Thermostat_WindowOpened: [
-            MtsWindowOpened.StatusBinarySensor
+            BinarySensorParser,
         ],
         mn.Appliance_System_Debug: [
             system_debug.SystemDebugCloudConnection,  # cloud.linkStatus

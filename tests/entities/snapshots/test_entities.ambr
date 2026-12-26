@@ -2112,7 +2112,7 @@
       'unique_id': '0123456789012345678901234567890C_0_tracked_sensor',
     }),
     '0_windowOpened': dict({
-      'class': <class 'custom_components.meross_lan.devices.thermostat.MtsWindowOpened.StatusBinarySensor'>,
+      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorParser'>,
       'device_class': <BinarySensorDeviceClass.WINDOW: 'window'>,
       'index': SimpleIndexValue({
         'channel': 0,
@@ -4976,7 +4976,7 @@
       'unique_id': '01234567890123456789012345678914_0_tracked_sensor',
     }),
     '0_windowOpened': dict({
-      'class': <class 'custom_components.meross_lan.devices.thermostat.MtsWindowOpened.StatusBinarySensor'>,
+      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorParser'>,
       'device_class': <BinarySensorDeviceClass.WINDOW: 'window'>,
       'index': SimpleIndexValue({
         'channel': 0,
@@ -10322,7 +10322,7 @@
       'unique_id': '0123456789012345678901234567891E_0_tracked_sensor',
     }),
     '0_windowOpened': dict({
-      'class': <class 'custom_components.meross_lan.devices.thermostat.MtsWindowOpened.StatusBinarySensor'>,
+      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorParser'>,
       'device_class': <BinarySensorDeviceClass.WINDOW: 'window'>,
       'index': SimpleIndexValue({
         'channel': 0,
@@ -15985,7 +15985,7 @@
       'unique_id': '0123456789012345678901234567892D_0_tracked_sensor',
     }),
     '0_windowOpened': dict({
-      'class': <class 'custom_components.meross_lan.devices.thermostat.MtsWindowOpened.StatusBinarySensor'>,
+      'class': <class 'custom_components.meross_lan.binary_sensor.BinarySensorParser'>,
       'device_class': <BinarySensorDeviceClass.WINDOW: 'window'>,
       'index': SimpleIndexValue({
         'channel': 0,
