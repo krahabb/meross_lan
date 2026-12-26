@@ -848,12 +848,12 @@ class NamespaceHandler(logging.Loggable):
         # Appliance.Control.ToggleX for covers (data maybe provided but useless since the
         # ToggleX doesn't look like providing any info)
         # - resulting request being bulkier than using ns_all
-        for polling_strategy in tuple(
-            nh.polling_strategy(nh)
+        for nh, polling_strategy in tuple(
+            (nh, nh.polling_strategy)
             for nh in self.parent.ns_handlers.values()
             if nh.digest and nh.polling_strategy and nh.parsers
         ):
-            await polling_strategy
+            await polling_strategy(nh)
 
     async def async_poll_queue(self, /):
         """Forwards the polling request to the device. This is invoked by the device polling loop
