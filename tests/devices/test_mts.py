@@ -1,4 +1,5 @@
-"""Test mts215b specific thermostat features:
+"""Test Thermostat devices (mts200/300/960 and the likes - not subdevices like mts100)
+specific thermostat features:
 - humidity calibration (Thermostat.Calibration 'humiValue')
 - open window detection enable/disable (Thermostat.WindowOpened 'detect')
 - streamlined standby view (Screen.Brightness 'standbyView')
