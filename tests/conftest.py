@@ -15,6 +15,9 @@
 #
 # See here for more info: https://docs.pytest.org/en/latest/fixture.html (note that
 # pytest includes fixtures OOB which you can use as defined on this page)
+import gc
+import inspect
+from types import CoroutineType
 from unittest.mock import patch
 
 import pytest
@@ -22,6 +25,33 @@ import pytest
 from . import helpers
 
 pytest_plugins = helpers.PYTEST_HOMEASSISTANT_PLUGIN
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown():
+    """
+    Fails any test leaving behind a coroutine which was never awaited.
+    Python only warns about it when the coroutine is destroyed (see filterwarnings in
+    pyproject.toml) and that could happen while running a later test if something
+    (a fixture, a log record, a reference cycle) is still holding it. So, once all of
+    the fixtures are done, we look for them and close them to not affect other tests.
+    """
+    try:
+        return (yield)
+    finally:
+        unawaited = [
+            obj
+            for obj in gc.get_objects()
+            if type(obj) is CoroutineType
+            and inspect.getcoroutinestate(obj) == inspect.CORO_CREATED
+        ]
+        for coro in unawaited:
+            coro.close()
+        # cr_origin (where it was created) is only available when asyncio debug is on
+        assert not unawaited, "Coroutines never awaited:\n" + "\n".join(
+            f"{coro.__qualname__} created at {coro.cr_origin and coro.cr_origin[0]}"
+            for coro in unawaited
+        )
 
 
 # Test initialization must ensure custom_components are enabled

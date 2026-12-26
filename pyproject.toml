@@ -54,4 +54,10 @@ log_format = "%(asctime)s.%(msecs)03d %(levelname)-8s %(threadName)s %(name)s:%(
 log_date_format = "%Y-%m-%d %H:%M:%S"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-
+# A coroutine dropped without being awaited fails the test: the first filter raises while
+# it is being finalized, the second one lets pytest report that 'unraisable' exception.
+# The ones still referenced when the test ends are checked in tests/conftest.py.
+filterwarnings = [
+    "error:coroutine .* was never awaited:RuntimeWarning",
+    "error:(?s).*was never awaited:pytest.PytestUnraisableExceptionWarning",
+]
