@@ -1,5 +1,6 @@
 """Test various Device apis both from merossclient.device.Device and from meross_lan.helpers.device.Device."""
 
+import gc
 from json import dumps as json_dumps, loads as json_loads
 import logging
 
@@ -272,3 +273,50 @@ async def test_http_uuid_mismatch_recovers(
             record for record in caplog.records if "Wrong device" in record.getMessage()
         ]:
             caplog.records.remove(record)
+
+
+@pytest.mark.parametrize(
+    "exc, is_connected",
+    [
+        # a lost reply aborts the polling of the namespaces carried in digest
+        (TimeoutError("reply lost"), True),
+        # a connection error disconnects the device and aborts the whole cycle
+        (aiohttp.ClientConnectionError("connection lost"), False),
+    ],
+)
+async def test_poll_aborted_leaves_no_unawaited_strategy(
+    request,
+    hass: HomeAssistant,
+    recwarn: pytest.WarningsRecorder,
+    exc: Exception,
+    is_connected: bool,
+):
+    """
+    When a request fails while polling, the namespaces still waiting for their turn
+    are skipped: their polling strategies must not be left as never awaited coroutines.
+    """
+    async with helpers.DeviceContext(
+        request,
+        hass,
+        mc.TYPE_MTS200,
+        data={
+            mlc.CONF_PROTOCOL: Transport.HTTP.value,
+            mlc.CONF_DISABLE_MULTIPLE: True,
+        },
+        auto_poll=True,
+    ) as device_context:
+        device = device_context.device
+        aioclient_mock = device_context.aioclient_mock
+        aioclient_mock.clear_requests()
+        aioclient_mock.post(
+            f"http://{device_context.emulator_context.host}/config", exc=exc
+        )
+        await device_context.async_poll_single()
+        assert device.is_connected is is_connected
+
+        gc.collect()
+        assert not [
+            str(warning.message)
+            for warning in recwarn
+            if "never awaited" in str(warning.message)
+        ]

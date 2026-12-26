@@ -642,12 +642,12 @@ class Device(PhysicalDevice):
                 # raise 'RuntimeError: dictionary changed size during iteration'. Newly added
                 # handlers will be polled in the next cycle.
                 for nh, polling_strategy in tuple(
-                    (nh, nh.polling_strategy(nh))
+                    (nh, nh.polling_strategy)
                     for nh in self.ns_handlers.values()
                     if not nh.digest and nh.polling_strategy
                 ):
                     try:
-                        await polling_strategy
+                        await polling_strategy(nh)
                     except Exception as e:
                         if self.is_connected:
                             self.log_exception(
