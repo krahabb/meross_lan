@@ -24,11 +24,11 @@ KEY_WFLOW = "wflow"
 class mst(SubDevice):
     """Smart Water Sprinkler."""
 
-    DEVICE_CFG_DEFS = DeviceCfgParser._INIT_parser_defs | {
+    DEVICE_CFG_DEFS = DeviceCfgParser._INIT_optional_parser_defs | {
         KEY_MSTCFG: DeviceCfgParser.DEF(
-            {
+            parser_defs={
                 mc.KEY_CALIBRATION: DeviceCfgParser.DEF(
-                    {
+                    optional_parser_defs={
                         mc.KEY_ONOFF: SwitchParser.DEF(
                             value_on=1,
                             value_off=2,
@@ -92,7 +92,9 @@ class mst100(mst):
         hub.get_handler(mn_h.Appliance_Control_Water).register_parser(switch)
         self.sensor_wflow = mst.WaterFlowSensor(switch)
         hub.ns_handlers[mn.Appliance_Config_DeviceCfg].register_parser(
-            DeviceCfgParser(subid, hub, index=index, parser_defs=mst.DEVICE_CFG_DEFS)
+            DeviceCfgParser(
+                subid, hub, index=index, optional_parser_defs=mst.DEVICE_CFG_DEFS
+            )
         )
 
     @override
@@ -129,7 +131,7 @@ class mst200(mst):
                     subid,
                     hub,
                     index=mn.IndexType.subId.get(subid, channel, None),
-                    parser_defs=mst.DEVICE_CFG_DEFS,
+                    optional_parser_defs=mst.DEVICE_CFG_DEFS,
                 )
             )
 

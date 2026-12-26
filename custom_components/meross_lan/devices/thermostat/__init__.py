@@ -31,46 +31,11 @@ class ScreenBrightnessNumber(NumberParser):
     _attr_native_step = 12.5
 
 
-class PrecreatingMappingParser(MappingParser):
-    """MappingParser pre-creating the parsers (entities) for the keys listed in
-    PRECREATED_KEYS (i.e. keys always carried in the payload) so that they're
-    available at device setup. The other keys in parser_defs are lazily
-    created when found in the payload."""
-
-    if TYPE_CHECKING:
-        PRECREATED_KEYS: ClassVar[tuple[str, ...]]
-
-    PRECREATED_KEYS = ()
-
-    def __init__(
-        self,
-        id: int,
-        parent: "Device",
-        /,
-        **kwargs: "Unpack[MappingParser.Args]",
-    ):
-        ns = kwargs["ns"]
-        index = kwargs["index"]
-        kwargs["parsers"] = {
-            key: self._INIT_parser_defs[key](  # type: ignore[operator]
-                id,
-                parent,
-                ns=ns,
-                index=index,
-                key_value=MappingParser.KeyValue(key),
-            )
-            for key in self.PRECREATED_KEYS
-        }
-        MappingParser.__init__(self, id, parent, **kwargs)
-
-
-class ScreenBrightness(PrecreatingMappingParser):
+class ScreenBrightness(MappingParser):
     """Appliance.Control.Screen.Brightness (thermostats so far):
     {"brightness": [{"channel": 0, "operation": 100, "standby": 12, "standbyView": 2}]}
     - standbyView (mts215b): streamlined (simplified) display view while in standby (1: on, 2: off)
     """
-
-    HANDLER_CHANNELS = (0,)
 
     _INIT_parser_defs = {
         mc.KEY_OPERATION: ScreenBrightnessNumber.DEF(
@@ -83,14 +48,14 @@ class ScreenBrightness(PrecreatingMappingParser):
             entity_key=f"screenbrightness_{mc.KEY_STANDBY}",
             name=f"Screen brightness ({mc.KEY_STANDBY})",
         ),
+    }
+    _INIT_optional_parser_defs = {
         mc.KEY_STANDBYVIEW: SwitchParser.DEF(
             value_on=1,
             value_off=2,
             icon="mdi:monitor-dashboard",
         ),
     }
-    # always carried in the payload: pre-created at device setup
-    PRECREATED_KEYS = (mc.KEY_OPERATION, mc.KEY_STANDBY)
 
 
 class MtsCommonTemperatureNumber(NumberParser):
@@ -270,7 +235,7 @@ class MtsSummerMode(SwitchParser):
                 raise
 
 
-class MtsWindowOpened(PrecreatingMappingParser):
+class MtsWindowOpened(MappingParser):
     """Appliance.Control.Thermostat.WindowOpened:
     {"windowOpened": [{"channel": 0, "status": 0, "detect": 1, "lmTime": 1794077090}]}
     - status: window open state
@@ -287,10 +252,10 @@ class MtsWindowOpened(PrecreatingMappingParser):
 
     _INIT_parser_defs = {
         mc.KEY_STATUS: StatusBinarySensor,
+    }
+    _INIT_optional_parser_defs = {
         mc.KEY_DETECT: SwitchParser.DEF(icon="mdi:window-open-variant"),
     }
-    # always carried in the payload: pre-created at device setup
-    PRECREATED_KEYS = (mc.KEY_STATUS,)
 
 
 class MtsExternalSensorSwitch(SwitchParser):
@@ -386,7 +351,7 @@ class MtsTempUnit(SelectParser):
 
     # TODO: if we want to 'share this common config deg, just define a symbol of its own since accessing
     # through _INIT_parser_defs is cumbersome and unmaintenable
-    _tempunit_cfg: "mt.JsonMapping" = DeviceCfgParser._INIT_parser_defs[mc.KEY_UNITCFG]["parser_defs"][mc.KEY_TEMPUNIT]  # type: ignore
+    _tempunit_cfg: "mt.JsonMapping" = DeviceCfgParser._INIT_optional_parser_defs[mc.KEY_UNITCFG]["optional_parser_defs"][mc.KEY_TEMPUNIT]  # type: ignore
 
     _INIT_entity_key = "display_temperature_unit"
     _INIT_key_value = SelectParser.KeyValue(mc.KEY_TEMPUNIT)

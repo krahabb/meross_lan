@@ -100,6 +100,8 @@ class smokeAlarm(SensorSubDevice, MappingParser):
     _INIT_parser_defs = {
         mc.KEY_STATUS: StatusEnumParser.DEF(entity_key=mc.KEY_STATUS),
         mc.KEY_INTERCONN: EnumParser.DEF(entity_key=mc.KEY_INTERCONN),
+    }
+    _INIT_optional_parser_defs = {
         mc.KEY_EVENT: EventParser.DEF(event_types=["test"]),
     }
 
@@ -287,11 +289,11 @@ class ms130(ms100):
     KEY_BRI = "bri"
     KEY_LV = "lv"
     KEY_SLEEP = "sleep"
-    DEVICE_CFG_DEFS = DeviceCfgParser._INIT_parser_defs | {
+    DEVICE_CFG_DEFS = DeviceCfgParser._INIT_optional_parser_defs | {
         KEY_MS130CFG: MappingParser.DEF(
-            {
+            parser_defs={
                 KEY_BL: MappingParser.DEF(
-                    {
+                    parser_defs={
                         KEY_BRI: SelectParser.DEF(
                             name="Backlight brightness",
                             options_map={1: "Low", 2: "Medium", 3: "High"},
@@ -353,7 +355,10 @@ class ms130(ms100):
         try:
             hub.ns_handlers[mn.Appliance_Config_DeviceCfg].register_parser(
                 DeviceCfgParser(
-                    self.id, hub, index=index, parser_defs=ms130.DEVICE_CFG_DEFS
+                    self.id,
+                    hub,
+                    index=index,
+                    optional_parser_defs=ms130.DEVICE_CFG_DEFS,
                 )
             )
         except KeyError as ke:

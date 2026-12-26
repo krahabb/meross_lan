@@ -221,7 +221,7 @@ class GarageDoorMultipleConfig(MappingParser):
 
     __CONFIGNUMBER_DEF = GarageConfigNumber.DEF()
 
-    _INIT_parser_defs = {
+    _INIT_optional_parser_defs = {
         mc.KEY_BUZZERENABLE: GarageConfigSwitch.DEF(),
         mc.KEY_DOORENABLE: GarageEnableSwitch.DEF(),
         mc.KEY_SIGNALDURATION: GarageConfigNumber.DEF(
@@ -237,8 +237,8 @@ class GarageDoorMultipleConfig(MappingParser):
 
 class GarageDoorConfig(MappingParserHandler):
 
-    _INIT_parser_defs = {
-        key: GarageDoorMultipleConfig._INIT_parser_defs[key]
+    _INIT_optional_parser_defs = {
+        key: GarageDoorMultipleConfig._INIT_optional_parser_defs[key]
         for key in (
             mc.KEY_BUZZERENABLE,
             mc.KEY_SIGNALDURATION,
@@ -291,7 +291,7 @@ class GarageDoor(Cover.RestoreEntity, Cover):
         "_transition_duration",
         "_transition_start",
         "binary_sensor_timeout",
-        *GarageDoorMultipleConfig._INIT_parser_defs.keys(),
+        *GarageDoorMultipleConfig._INIT_optional_parser_defs.keys(),
     )
 
     def __init__(self, id, device: "Device", /, **kwargs: "Unpack[Cover.Args]"):

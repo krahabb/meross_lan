@@ -364,7 +364,8 @@ class SubDevice(mld.BaseDevice, device.SubDevice, device.NamespaceParser):
         for the ns iterable. If this subdevice/entity also defines self.ns (through _INIT_ns) it will also
         be automatically added to the list of registrations."""
         DEVICE_CFG_DEFS: ClassVar[DeviceCfgParser.ParserDefs]
-        """Parsing configuration map for devices supporting Appliance.Config.DeviceCfg."""
+        """Parsing configuration map for devices supporting Appliance.Config.DeviceCfg. Due to the nature
+        of DeviceCfg parsing these are better and generally treated as optional_parser_defs."""
         parent: Final[Hub]  # type: ignore[override]
 
     NS_HUB = (

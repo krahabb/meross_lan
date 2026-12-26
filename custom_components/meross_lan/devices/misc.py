@@ -33,7 +33,7 @@ class ConfigCalibration(MappingParser):
         native_unit_of_measurement=mlc.hac.PERCENTAGE,
     )
 
-    _INIT_parser_defs = {
+    _INIT_optional_parser_defs = {
         mc.KEY_MINIMUM: __DEFAULT_DEF,
         mc.KEY_MAXMUM: __DEFAULT_DEF,
         mc.KEY_LIGHTUP: __DEFAULT_DEF,
@@ -69,9 +69,9 @@ class DeviceCfgParser(MappingParser):
 
     # These are extracted from ms130 payload but they look like generic enough
     # to be available through a wide set of devices.
-    _INIT_parser_defs = {
+    _INIT_optional_parser_defs = {
         mc.KEY_CALIBRATECFG: MappingParser.DEF(
-            {
+            parser_defs={
                 mc.KEY_HUMI: NumberParser.DEF(
                     device_scale=10,
                     device_class=NumberParser.DeviceClass.HUMIDITY,
@@ -91,14 +91,14 @@ class DeviceCfgParser(MappingParser):
             }
         ),
         mc.KEY_TIMECFG: MappingParser.DEF(
-            {
+            parser_defs={
                 mc.KEY_AM: SelectParser.DEF(
                     options_map={1: "12_hours", 2: "24_hours"},
                 )
             }
         ),
         mc.KEY_UNITCFG: MappingParser.DEF(
-            {
+            optional_parser_defs={
                 mc.KEY_TEMPUNIT: SelectParser.DEF(
                     entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{mc.KEY_UNITCFG}_{mc.KEY_TEMPUNIT}",
                     options_map={
@@ -156,7 +156,7 @@ class LedMode(SelectParser):
 
 class SensorLatestParser(MappingParser):
 
-    _INIT_parser_defs = {
+    _INIT_optional_parser_defs = {
         mc.KEY_HUMI: Mts200HumiSensor.DEF(
             **SensorParser.HUMIDITY_ARGS
             | {
@@ -205,7 +205,7 @@ class SensorLatestXParser(MappingParser):
     # many of these defs are guesses and the actual composition
     # of parsers is explicitly preset when constructing a 'known' device SensorLatestXParser
     # See ms130 and ms600.
-    _INIT_parser_defs = {
+    _INIT_optional_parser_defs = {
         mc.KEY_HUMI: SensorParser.DEF(**SensorParser.HUMIDITY_ARGS),
         mc.KEY_LIGHT: SensorParser.DEF(**SensorParser.LIGHT_ARGS),
         mc.KEY_TEMP: SensorParser.DEF(**SensorParser.TEMPERATURE_ARGS),

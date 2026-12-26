@@ -82,7 +82,7 @@ class PresenceConfigParser(MappingParser):
 
     _INIT_parser_defs = {
         mc.KEY_MODE: MappingParser.DEF(
-            {
+            parser_defs={
                 mc.KEY_WORKMODE: PresenceConfigMode.DEF(
                     entity_key=f"presence_config_{mc.KEY_MODE}_{mc.KEY_WORKMODE}",
                     name=mc.KEY_WORKMODE,
@@ -94,7 +94,7 @@ class PresenceConfigParser(MappingParser):
             }
         ),
         mc.KEY_NOBODYTIME: MappingParser.DEF(
-            {
+            parser_defs={
                 mc.KEY_TIME: NumberParser.DEF(
                     entity_key=f"presence_config_{mc.KEY_NOBODYTIME}_{mc.KEY_TIME}",
                     name=mc.KEY_NOBODYTIME,
@@ -106,7 +106,7 @@ class PresenceConfigParser(MappingParser):
             }
         ),
         mc.KEY_DISTANCE: MappingParser.DEF(
-            {
+            parser_defs={
                 mc.KEY_VALUE: NumberParser.DEF(
                     entity_key=f"presence_config_{mc.KEY_DISTANCE}_{mc.KEY_VALUE}",
                     device_scale=1000,
@@ -120,7 +120,7 @@ class PresenceConfigParser(MappingParser):
             }
         ),
         mc.KEY_SENSITIVITY: MappingParser.DEF(
-            {
+            parser_defs={
                 mc.KEY_LEVEL: SelectParser.DEF(
                     entity_key=f"presence_config_{mc.KEY_SENSITIVITY}_{mc.KEY_LEVEL}",
                     options_map={  # TODO: configure real labels
@@ -133,7 +133,7 @@ class PresenceConfigParser(MappingParser):
             }
         ),
         mc.KEY_MTHX: MappingParser.DEF(
-            {
+            parser_defs={
                 mc.KEY_MTH1: NumberParser.DEF(
                     entity_key=f"presence_config_{mc.KEY_MTHX}_{mc.KEY_MTH1}",
                     name=mc.KEY_MTH1,

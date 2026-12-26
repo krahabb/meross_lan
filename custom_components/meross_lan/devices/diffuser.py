@@ -101,10 +101,7 @@ class DiffuserSpray(Spray):
 
 class DiffuserSensor(MappingParserHandler):
 
-    if TYPE_CHECKING:
-        parser_defs: Mapping[str, MappingParserHandler.ParserType]  # type: ignore[override]
-
-    _INIT_parser_defs = {
+    _INIT_optional_parser_defs = {
         mc.KEY_HUMIDITY: SensorParser.DEF(**SensorParser.HUMIDITY_ARGS),
         mc.KEY_TEMPERATURE: SensorParser.DEF(
             **(SensorParser.TEMPERATURE_ARGS | {"device_scale": 10})
@@ -113,12 +110,12 @@ class DiffuserSensor(MappingParserHandler):
 
     def _handle(self, message: "MerossMessage", /):
         # We need to intercept here since this ns is not conforming to grammar rules (ns.key)
-        for key in self.parser_defs:
+        for key in self.optional_parser_defs:
             try:
                 self.parsers[key](message.payload[key])
             except KeyError as ke:
                 if (ke.args[0] != key) or (key in self.parsers):
                     raise
-                self.parsers[key] = self.parser_defs[key](
+                self.parsers[key] = self.optional_parser_defs[key](
                     None, self.parent, ns_value=message.payload[key][mc.KEY_VALUE]
                 )

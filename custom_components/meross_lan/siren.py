@@ -73,11 +73,13 @@ class ControlAlarm(MappingParser):
     HANDLER_CHANNELS = (0,)
 
     # TODO: maybe migrate this to EventEntity
-    _INIT_parser_defs = {
+    _INIT_optional_parser_defs = {
         mc.KEY_EVENT: MappingParser.DEF(
-            {
+            optional_parser_defs={
                 _key: MappingParser.DEF(
-                    {mc.KEY_VALUE: Siren.DEF(name=f"{_key.capitalize()} event")}
+                    parser_defs={
+                        mc.KEY_VALUE: Siren.DEF(name=f"{_key.capitalize()} event")
+                    }
                 )
                 for _key in (
                     mc.KEY_DEMOLISH,
