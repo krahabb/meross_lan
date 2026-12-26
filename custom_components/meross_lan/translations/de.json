@@ -90,16 +90,16 @@
                 }
             },
             "consumption": {
-                "name": "Consumption"
+                "name": "Verbrauch"
             },
             "energy_estimate": {
-                "name": "Estimated daily consumption"
+                "name": "Geschätzter Tagesverbrauch"
             },
             "mconsume": {
-                "name": "Monthly consumption"
+                "name": "Monatsverbrauch"
             },
             "overheat_currenttemp": {
-                "name": "External temperature"
+                "name": "Externe Temperatur"
             }
         },
         "number": {
@@ -110,16 +110,16 @@
                 "name": "Kalibrierung (Temperatur)"
             },
             "temperature_comfort": {
-                "name": "Preset comfort"
+                "name": "Voreinstellung Komfort"
             },
             "temperature_sleep": {
-                "name": "Preset sleep"
+                "name": "Voreinstellung Schlaf"
             },
             "temperature_away": {
-                "name": "Preset away"
+                "name": "Voreinstellung Abwesend"
             },
             "deadzone": {
-                "name": "Differential temperature"
+                "name": "Temperaturdifferenz"
             },
             "frost": {
                 "name": "Frostschutz"
@@ -128,16 +128,16 @@
                 "name": "Überhitzungsschutz"
             },
             "appliance_hub_mts100_config-pid_grade": {
-                "name": "PID: Grade"
+                "name": "PID: Stufe"
             },
             "appliance_hub_mts100_config-pid_p": {
-                "name": "PID: Proportional"
+                "name": "PID: Proportionalanteil"
             },
             "appliance_hub_mts100_config-pid_i": {
-                "name": "PID: Integral"
+                "name": "PID: Integralanteil"
             },
             "appliance_hub_mts100_config-pid_d": {
-                "name": "PID: Derivative"
+                "name": "PID: Differentialanteil"
             }
         },
         "switch": {
@@ -154,50 +154,50 @@
                 "name": "Überhitzungsschutz"
             },
             "config_overtemp_enable": {
-                "name": "Overheat alert"
+                "name": "Überhitzungswarnung"
             }
         },
         "select": {
             "appliance_config_devicecfg-unitcfg_tempunit": {
-                "name": "Display: temperature unit"
+                "name": "Display: Temperatureinheit"
             },
             "appliance_config_devicecfg-timecfg_am": {
-                "name": "Display: time format",
+                "name": "Display: Zeitformat",
                 "state": {
-                    "12_hours": "12 hours",
-                    "24_hours": "24 hours"
+                    "12_hours": "12 Stunden",
+                    "24_hours": "24 Stunden"
                 }
             },
             "appliance_config_devicecfg-unitcfg_unittype": {
-                "name": "Display: unit system",
+                "name": "Display: Einheitensystem",
                 "state": {
-                    "us_customary": "US customary",
-                    "metric": "Metric"
+                    "us_customary": "US-amerikanisch",
+                    "metric": "Metrisch"
                 }
             },
             "appliance_hub_mts100_config-pid_grade": {
-                "name": "PID: Preset",
+                "name": "PID: Voreinstellung",
                 "state": {
-                    "0": "Default",
-                    "1": "Low",
-                    "2": "Mild",
-                    "3": "Middle",
-                    "4": "Strong"
+                    "0": "Standard",
+                    "1": "Niedrig",
+                    "2": "Leicht",
+                    "3": "Mittel",
+                    "4": "Stark"
                 }
             },
             "appliance_system_ledmode-mode": {
-                "name": "Led mode",
+                "name": "LED-Modus",
                 "state": {
-                    "off": "Off",
-                    "power": "Power",
-                    "night": "Night"
+                    "off": "Aus",
+                    "power": "Tag",
+                    "night": "Nacht"
                 }
             },
             "config_overtemp_type": {
-                "name": "Overheat alert action",
+                "name": "Aktion bei Überhitzung",
                 "state": {
-                    "alert": "Alert only",
-                    "turn_off": "Alert and turn off"
+                    "alert": "Nur warnen",
+                    "turn_off": "Warnen und ausschalten"
                 }
             }
         }
@@ -227,8 +227,8 @@
             "invalid_auth": "Fehlerhafte Zugangsdaten",
             "invalid_key": "Geräteschlüssel fehlerhaft: Wählen Sie 'Cloud retrieve' um von Meross zu kommen",
             "invalid_nullkey": "Geräteschlüssel fehlerhaft: Wählen Sie 'Hack mode' um einen leeren Schlüssel zuzulassen",
-            "broker_address_invalid": "MQTT broker address not recognized",
-            "broker_connection_error": "MQTT broker connection error"
+            "broker_address_invalid": "Adresse des MQTT-Brokers nicht erkannt",
+            "broker_connection_error": "Verbindungsfehler zum MQTT-Broker"
         },
         "step": {
             "user": {
@@ -274,12 +274,12 @@
                     "error": "Fehlermeldung",
                     "cloud_region": "Kontoregion",
                     "mfa_code": "Authenticator-Code",
-                    "rl_window_size": "Rate limit window size"
+                    "rl_window_size": "Fenstergröße der Ratenbegrenzung"
                 },
                 "data_description": {
-                    "allow_mqtt_publish": "Disable to only listen for incoming messages",
-                    "check_firmware_updates": "Issue a periodical query to the Meross cloud api to retrieve the updated fw versions list",
-                    "rl_window_size": "Length of the rate limiting observation window (High values allow higher bursts but increase the time to recover)"
+                    "allow_mqtt_publish": "Deaktivieren, um nur eingehende Nachrichten zu empfangen",
+                    "check_firmware_updates": "Fragt regelmäßig die Meross-Cloud-API nach der aktuellen Liste der Firmware-Versionen ab",
+                    "rl_window_size": "Länge des Beobachtungsfensters für die Ratenbegrenzung (hohe Werte erlauben größere Lastspitzen, verlängern aber die Erholungszeit)"
                 }
             },
             "finalize": {
@@ -290,7 +290,7 @@
                 "title": "WiFi\/MQTT neu konfigurieren (lokale Bindung)",
                 "description": "Verbinden (Binden) Sie das Gerät mit einem anderen MQTT-Broker\nAktueller Wi-Fi: {ssid}\nAktueller Broker: {server}",
                 "data": {
-                    "ssid": "Wi-Fi SSID",
+                    "ssid": "WLAN-SSID",
                     "password": "Wi-Fi passwort",
                     "server": "Adresse des neuen MQTT-Brokers",
                     "check": "Prüfen Sie vor der Neukonfiguration die Kompatibilität mit MQTT-Brokern",
@@ -300,8 +300,8 @@
                 },
                 "data_description": {
                     "server": "Geben Sie die Adresse in der Form 'host(:port)'",
-                    "key": "Enter the Key used to sign protocol messages (empty keeps current value)",
-                    "userid": "Enter the User Id (empty keeps current value)"
+                    "key": "Schlüssel zum Signieren der Protokollnachrichten eingeben (leer lassen, um den aktuellen Wert zu behalten)",
+                    "userid": "Benutzer-ID eingeben (leer lassen, um den aktuellen Wert zu behalten)"
                 }
             }
         }
@@ -362,12 +362,12 @@
                     "check_firmware_updates": "Überprüfen Sie Firmware-Updates",
                     "error": "Fehlermeldung",
                     "mfa_code": "Authenticator-Code",
-                    "rl_window_size": "Rate limit window size"
+                    "rl_window_size": "Fenstergröße der Ratenbegrenzung"
                 },
                 "data_description": {
-                    "allow_mqtt_publish": "Disable to only listen for incoming messages",
-                    "check_firmware_updates": "Issue a periodical query to the Meross cloud api to retrieve the updated fw versions list",
-                    "rl_window_size": "Length of the rate limiting observation window (High values allow higher bursts but increase the time to recover)"
+                    "allow_mqtt_publish": "Deaktivieren, um nur eingehende Nachrichten zu empfangen",
+                    "check_firmware_updates": "Fragt regelmäßig die Meross-Cloud-API nach der aktuellen Liste der Firmware-Versionen ab",
+                    "rl_window_size": "Länge des Beobachtungsfensters für die Ratenbegrenzung (hohe Werte erlauben größere Lastspitzen, verlängern aber die Erholungszeit)"
                 }
             },
             "menu": {
@@ -389,13 +389,13 @@
                     "key": "Geräteschlüssel",
                     "userid": "Benutzer-ID",
                     "error": "Fehlermeldung",
-                    "ssid": "Wi-Fi SSID",
+                    "ssid": "WLAN-SSID",
                     "password": "Wi-Fi passwort",
                     "server": "Adresse des neuen MQTT-Brokers"
                 },
                 "data_description": {
-                    "userid": "Enter the User Id (empty keeps current value)",
-                    "key": "Enter the Key used to sign protocol messages (empty keeps current value)",
+                    "userid": "Benutzer-ID eingeben (leer lassen, um den aktuellen Wert zu behalten)",
+                    "key": "Schlüssel zum Signieren der Protokollnachrichten eingeben (leer lassen, um den aktuellen Wert zu behalten)",
                     "server": "Geben Sie die Adresse in der Form 'host(:port)'"
                 }
             },
@@ -417,8 +417,8 @@
             "invalid_key": "Geräteschlüssel fehlerhaft: Wählen Sie 'Cloud retrieve' um von Meross zu kommen",
             "invalid_nullkey": "Geräteschlüssel fehlerhaft: Wählen Sie 'Hack mode' um einen leeren Schlüssel zuzulassen",
             "habroker_not_connected": "Der HomeAssistant MQTT-Broker ist nicht verbunden",
-            "broker_address_invalid": "MQTT broker address not recognized",
-            "broker_connection_error": "MQTT broker connection error"
+            "broker_address_invalid": "Adresse des MQTT-Brokers nicht erkannt",
+            "broker_connection_error": "Verbindungsfehler zum MQTT-Broker"
         }
     },
     "issues": {
