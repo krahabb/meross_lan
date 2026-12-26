@@ -384,7 +384,9 @@ class MtsHoldAction(SelectParser):
 
 class MtsTempUnit(SelectParser):
 
-    _tempunit_cfg: "mt.JsonMapping" = DeviceCfgParser._INIT_parser_defs[mc.KEY_UNITCFG][mc.KEY_TEMPUNIT]  # type: ignore
+    # TODO: if we want to 'share this common config deg, just define a symbol of its own since accessing
+    # through _INIT_parser_defs is cumbersome and unmaintenable
+    _tempunit_cfg: "mt.JsonMapping" = DeviceCfgParser._INIT_parser_defs[mc.KEY_UNITCFG]["parser_defs"][mc.KEY_TEMPUNIT]  # type: ignore
 
     _INIT_entity_key = "display_temperature_unit"
     _INIT_key_value = SelectParser.KeyValue(mc.KEY_TEMPUNIT)

@@ -204,13 +204,17 @@ class Fan_BtnConfig(MappingParser):
     )
 
     _INIT_parser_defs = {
-        mc.KEY_POWERBTN: {
-            mc.KEY_TYPE: SelectParser.DEF(options_map={1: "all", 2: "restore"}),
-        },
-        mc.KEY_CONTROLBTN: {
-            mc.KEY_ONOFFTYPE: __CONTROLBTN_DEF,
-            mc.KEY_LEVELTYPE: __CONTROLBTN_DEF,
-        },
+        mc.KEY_POWERBTN: MappingParser.DEF(
+            {
+                mc.KEY_TYPE: SelectParser.DEF(options_map={1: "all", 2: "restore"}),
+            }
+        ),
+        mc.KEY_CONTROLBTN: MappingParser.DEF(
+            {
+                mc.KEY_ONOFFTYPE: __CONTROLBTN_DEF,
+                mc.KEY_LEVELTYPE: __CONTROLBTN_DEF,
+            }
+        ),
     }
 
 

@@ -81,72 +81,82 @@ class PresenceSensor(SensorParser):
 class PresenceConfigParser(MappingParser):
 
     _INIT_parser_defs = {
-        mc.KEY_MODE: {
-            mc.KEY_WORKMODE: PresenceConfigMode.DEF(
-                entity_key=f"presence_config_{mc.KEY_MODE}_{mc.KEY_WORKMODE}",
-                name=mc.KEY_WORKMODE,
-            ),
-            mc.KEY_TESTMODE: PresenceConfigMode.DEF(
-                entity_key=f"presence_config_{mc.KEY_MODE}_{mc.KEY_TESTMODE}",
-                name=mc.KEY_TESTMODE,
-            ),
-        },
-        mc.KEY_NOBODYTIME: {
-            mc.KEY_TIME: NumberParser.DEF(
-                entity_key=f"presence_config_{mc.KEY_NOBODYTIME}_{mc.KEY_TIME}",
-                name=mc.KEY_NOBODYTIME,
-                device_class=NumberParser.DEVICE_CLASS_DURATION,
-                native_max_value=3600,  # 1 hour ?
-                native_min_value=1,
-                native_step=1,
-            ),
-        },
-        mc.KEY_DISTANCE: {
-            mc.KEY_VALUE: NumberParser.DEF(
-                entity_key=f"presence_config_{mc.KEY_DISTANCE}_{mc.KEY_VALUE}",
-                device_scale=1000,
-                name=mc.KEY_DISTANCE,
-                device_class=NumberParser.DeviceClass.DISTANCE,
-                native_unit_of_measurement=mlc.hac.UnitOfLength.METERS,
-                native_max_value=12,
-                native_min_value=0.1,
-                native_step=0.1,
-            ),
-        },
-        mc.KEY_SENSITIVITY: {
-            mc.KEY_LEVEL: SelectParser.DEF(
-                entity_key=f"presence_config_{mc.KEY_SENSITIVITY}_{mc.KEY_LEVEL}",
-                options_map={  # TODO: configure real labels
-                    0: "0",
-                    1: "1",
-                    2: "2",
-                },
-                name=mc.KEY_SENSITIVITY,
-            ),
-        },
-        mc.KEY_MTHX: {
-            mc.KEY_MTH1: NumberParser.DEF(
-                entity_key=f"presence_config_{mc.KEY_MTHX}_{mc.KEY_MTH1}",
-                name=mc.KEY_MTH1,
-                native_max_value=1000,
-                native_min_value=1,
-                native_step=1,
-            ),
-            mc.KEY_MTH2: NumberParser.DEF(
-                entity_key=f"presence_config_{mc.KEY_MTHX}_{mc.KEY_MTH2}",
-                name=mc.KEY_MTH2,
-                native_max_value=1000,
-                native_min_value=1,
-                native_step=1,
-            ),
-            mc.KEY_MTH3: NumberParser.DEF(
-                entity_key=f"presence_config_{mc.KEY_MTHX}_{mc.KEY_MTH3}",
-                name=mc.KEY_MTH3,
-                native_max_value=1000,
-                native_min_value=1,
-                native_step=1,
-            ),
-        },
+        mc.KEY_MODE: MappingParser.DEF(
+            {
+                mc.KEY_WORKMODE: PresenceConfigMode.DEF(
+                    entity_key=f"presence_config_{mc.KEY_MODE}_{mc.KEY_WORKMODE}",
+                    name=mc.KEY_WORKMODE,
+                ),
+                mc.KEY_TESTMODE: PresenceConfigMode.DEF(
+                    entity_key=f"presence_config_{mc.KEY_MODE}_{mc.KEY_TESTMODE}",
+                    name=mc.KEY_TESTMODE,
+                ),
+            }
+        ),
+        mc.KEY_NOBODYTIME: MappingParser.DEF(
+            {
+                mc.KEY_TIME: NumberParser.DEF(
+                    entity_key=f"presence_config_{mc.KEY_NOBODYTIME}_{mc.KEY_TIME}",
+                    name=mc.KEY_NOBODYTIME,
+                    device_class=NumberParser.DEVICE_CLASS_DURATION,
+                    native_max_value=3600,  # 1 hour ?
+                    native_min_value=1,
+                    native_step=1,
+                ),
+            }
+        ),
+        mc.KEY_DISTANCE: MappingParser.DEF(
+            {
+                mc.KEY_VALUE: NumberParser.DEF(
+                    entity_key=f"presence_config_{mc.KEY_DISTANCE}_{mc.KEY_VALUE}",
+                    device_scale=1000,
+                    name=mc.KEY_DISTANCE,
+                    device_class=NumberParser.DeviceClass.DISTANCE,
+                    native_unit_of_measurement=mlc.hac.UnitOfLength.METERS,
+                    native_max_value=12,
+                    native_min_value=0.1,
+                    native_step=0.1,
+                ),
+            }
+        ),
+        mc.KEY_SENSITIVITY: MappingParser.DEF(
+            {
+                mc.KEY_LEVEL: SelectParser.DEF(
+                    entity_key=f"presence_config_{mc.KEY_SENSITIVITY}_{mc.KEY_LEVEL}",
+                    options_map={  # TODO: configure real labels
+                        0: "0",
+                        1: "1",
+                        2: "2",
+                    },
+                    name=mc.KEY_SENSITIVITY,
+                ),
+            }
+        ),
+        mc.KEY_MTHX: MappingParser.DEF(
+            {
+                mc.KEY_MTH1: NumberParser.DEF(
+                    entity_key=f"presence_config_{mc.KEY_MTHX}_{mc.KEY_MTH1}",
+                    name=mc.KEY_MTH1,
+                    native_max_value=1000,
+                    native_min_value=1,
+                    native_step=1,
+                ),
+                mc.KEY_MTH2: NumberParser.DEF(
+                    entity_key=f"presence_config_{mc.KEY_MTHX}_{mc.KEY_MTH2}",
+                    name=mc.KEY_MTH2,
+                    native_max_value=1000,
+                    native_min_value=1,
+                    native_step=1,
+                ),
+                mc.KEY_MTH3: NumberParser.DEF(
+                    entity_key=f"presence_config_{mc.KEY_MTHX}_{mc.KEY_MTH3}",
+                    name=mc.KEY_MTH3,
+                    native_max_value=1000,
+                    native_min_value=1,
+                    native_step=1,
+                ),
+            }
+        ),
     }
 
     @classmethod

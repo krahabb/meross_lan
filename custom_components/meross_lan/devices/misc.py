@@ -70,42 +70,48 @@ class DeviceCfgParser(MappingParser):
     # These are extracted from ms130 payload but they look like generic enough
     # to be available through a wide set of devices.
     _INIT_parser_defs = {
-        mc.KEY_CALIBRATECFG: {
-            mc.KEY_HUMI: NumberParser.DEF(
-                device_scale=10,
-                device_class=NumberParser.DeviceClass.HUMIDITY,
-                translation_key="calibration_humidity",
-                native_min_value=-20,
-                native_max_value=20,
-                native_step=1,
-            ),
-            mc.KEY_TEMP: NumberParser.DEF(
-                device_scale=100,
-                device_class=NumberParser.DeviceClass.TEMPERATURE,
-                translation_key="calibration_temperature",
-                native_min_value=-5,
-                native_max_value=5,
-                native_step=0.1,
-            ),
-        },
-        mc.KEY_TIMECFG: {
-            mc.KEY_AM: SelectParser.DEF(
-                options_map={1: "12_hours", 2: "24_hours"},
-            )
-        },
-        mc.KEY_UNITCFG: {
-            mc.KEY_TEMPUNIT: SelectParser.DEF(
-                entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{mc.KEY_UNITCFG}_{mc.KEY_TEMPUNIT}",
-                options_map={
-                    mc.TEMPUNIT_CELSIUS: mlc.hac.UnitOfTemperature.CELSIUS,
-                    mc.TEMPUNIT_FAHRENHEIT: mlc.hac.UnitOfTemperature.FAHRENHEIT,
-                },
-            ),
-            # This doesn't appear in ms130 but it seems to be available in mst devices
-            mc.KEY_UNITTYPE: SelectParser.DEF(
-                options_map={1: "us_customary", 2: "metric"},
-            ),
-        },
+        mc.KEY_CALIBRATECFG: MappingParser.DEF(
+            {
+                mc.KEY_HUMI: NumberParser.DEF(
+                    device_scale=10,
+                    device_class=NumberParser.DeviceClass.HUMIDITY,
+                    translation_key="calibration_humidity",
+                    native_min_value=-20,
+                    native_max_value=20,
+                    native_step=1,
+                ),
+                mc.KEY_TEMP: NumberParser.DEF(
+                    device_scale=100,
+                    device_class=NumberParser.DeviceClass.TEMPERATURE,
+                    translation_key="calibration_temperature",
+                    native_min_value=-5,
+                    native_max_value=5,
+                    native_step=0.1,
+                ),
+            }
+        ),
+        mc.KEY_TIMECFG: MappingParser.DEF(
+            {
+                mc.KEY_AM: SelectParser.DEF(
+                    options_map={1: "12_hours", 2: "24_hours"},
+                )
+            }
+        ),
+        mc.KEY_UNITCFG: MappingParser.DEF(
+            {
+                mc.KEY_TEMPUNIT: SelectParser.DEF(
+                    entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{mc.KEY_UNITCFG}_{mc.KEY_TEMPUNIT}",
+                    options_map={
+                        mc.TEMPUNIT_CELSIUS: mlc.hac.UnitOfTemperature.CELSIUS,
+                        mc.TEMPUNIT_FAHRENHEIT: mlc.hac.UnitOfTemperature.FAHRENHEIT,
+                    },
+                ),
+                # This doesn't appear in ms130 but it seems to be available in mst devices
+                mc.KEY_UNITTYPE: SelectParser.DEF(
+                    options_map={1: "us_customary", 2: "metric"},
+                ),
+            }
+        ),
     }
 
 

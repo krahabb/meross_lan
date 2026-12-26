@@ -24,36 +24,40 @@ KEY_WFLOW = "wflow"
 class mst(SubDevice):
     """Smart Water Sprinkler."""
 
-    DEVICE_CFG_DEFS = {
-        KEY_MSTCFG: {
-            mc.KEY_CALIBRATION: {
-                mc.KEY_ONOFF: SwitchParser.DEF(
+    DEVICE_CFG_DEFS = DeviceCfgParser._INIT_parser_defs | {
+        KEY_MSTCFG: DeviceCfgParser.DEF(
+            {
+                mc.KEY_CALIBRATION: DeviceCfgParser.DEF(
+                    {
+                        mc.KEY_ONOFF: SwitchParser.DEF(
+                            value_on=1,
+                            value_off=2,
+                            name="Calibration on/off",
+                        ),
+                        KEY_WACON: NumberParser.DEF(
+                            name="Calibration water consumption",
+                            native_unit_of_measurement=mlc.hac.UnitOfVolume.MILLILITERS,
+                        ),
+                    }
+                ),
+                KEY_DURA: NumberParser.DEF(
+                    name="Watering duration",
+                    device_class=NumberParser.DEVICE_CLASS_DURATION,
+                    native_unit_of_measurement=mlc.hac.UnitOfTime.SECONDS,
+                    native_max_value=(
+                        86400  # 1 day max duration (no real info just guessing)
+                    ),
+                    native_min_value=1,
+                    native_step=1,
+                ),
+                KEY_WFM: SwitchParser.DEF(
                     value_on=1,
                     value_off=2,
-                    name="Calibration on/off",
+                    name="Water flow measurement",
                 ),
-                KEY_WACON: NumberParser.DEF(
-                    name="Calibration water consumption",
-                    native_unit_of_measurement=mlc.hac.UnitOfVolume.MILLILITERS,
-                ),
-            },
-            KEY_DURA: NumberParser.DEF(
-                name="Watering duration",
-                device_class=NumberParser.DEVICE_CLASS_DURATION,
-                native_unit_of_measurement=mlc.hac.UnitOfTime.SECONDS,
-                native_max_value=(
-                    86400  # 1 day max duration (no real info just guessing)
-                ),
-                native_min_value=1,
-                native_step=1,
-            ),
-            KEY_WFM: SwitchParser.DEF(
-                value_on=1,
-                value_off=2,
-                name="Water flow measurement",
-            ),
-        },
-    } | DeviceCfgParser._INIT_parser_defs  # type: ignore[assignment]
+            }
+        ),
+    }  # type: ignore[assignment]
 
     class Switch(SwitchParser):
         """Switch to turn on/off the MST valve."""

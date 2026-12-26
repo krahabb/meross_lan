@@ -287,30 +287,34 @@ class ms130(ms100):
     KEY_BRI = "bri"
     KEY_LV = "lv"
     KEY_SLEEP = "sleep"
-    DEVICE_CFG_DEFS = {
-        KEY_MS130CFG: {
-            KEY_BL: {
-                KEY_BRI: SelectParser.DEF(
-                    name="Backlight brightness",
-                    options_map={1: "Low", 2: "Medium", 3: "High"},
+    DEVICE_CFG_DEFS = DeviceCfgParser._INIT_parser_defs | {
+        KEY_MS130CFG: MappingParser.DEF(
+            {
+                KEY_BL: MappingParser.DEF(
+                    {
+                        KEY_BRI: SelectParser.DEF(
+                            name="Backlight brightness",
+                            options_map={1: "Low", 2: "Medium", 3: "High"},
+                        ),
+                        KEY_LV: NumberParser.DEF(
+                            name="Backlight level",
+                            native_min_value=1,
+                            native_max_value=18,
+                            native_step=1,
+                        ),
+                        KEY_SLEEP: NumberParser.DEF(
+                            name="Backlight sleep",
+                            device_class=NumberParser.DeviceClass.DURATION,
+                            native_unit_of_measurement=mlc.hac.UnitOfTime.SECONDS,
+                            native_min_value=3,
+                            native_max_value=30,
+                            native_step=1,
+                        ),
+                    }
                 ),
-                KEY_LV: NumberParser.DEF(
-                    name="Backlight level",
-                    native_min_value=1,
-                    native_max_value=18,
-                    native_step=1,
-                ),
-                KEY_SLEEP: NumberParser.DEF(
-                    name="Backlight sleep",
-                    device_class=NumberParser.DeviceClass.DURATION,
-                    native_unit_of_measurement=mlc.hac.UnitOfTime.SECONDS,
-                    native_min_value=3,
-                    native_max_value=30,
-                    native_step=1,
-                ),
-            },
-        },
-    } | DeviceCfgParser._INIT_parser_defs  # type: ignore[assignment]
+            }
+        ),
+    }  # type: ignore
 
     def __init__(self, descriptor: "SubDeviceDescriptor", hub: "Hub", /, **kwargs):
         ms100.__init__(self, descriptor, hub, **kwargs)

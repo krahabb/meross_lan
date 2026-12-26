@@ -219,6 +219,8 @@ class _DurationHelper:
 
 class GarageDoorMultipleConfig(MappingParser):
 
+    __CONFIGNUMBER_DEF = GarageConfigNumber.DEF()
+
     _INIT_parser_defs = {
         mc.KEY_BUZZERENABLE: GarageConfigSwitch.DEF(),
         mc.KEY_DOORENABLE: GarageEnableSwitch.DEF(),
@@ -226,10 +228,10 @@ class GarageDoorMultipleConfig(MappingParser):
             native_step=0.1,
             native_min_value=0.1,
         ),
-        mc.KEY_SIGNALCLOSE: GarageConfigNumber.DEF(),
-        mc.KEY_SIGNALOPEN: GarageConfigNumber.DEF(),
-        mc.KEY_DOORCLOSEDURATION: GarageConfigNumber.DEF(),
-        mc.KEY_DOOROPENDURATION: GarageConfigNumber.DEF(),
+        mc.KEY_SIGNALCLOSE: __CONFIGNUMBER_DEF,
+        mc.KEY_SIGNALOPEN: __CONFIGNUMBER_DEF,
+        mc.KEY_DOORCLOSEDURATION: __CONFIGNUMBER_DEF,
+        mc.KEY_DOOROPENDURATION: __CONFIGNUMBER_DEF,
     }
 
 
