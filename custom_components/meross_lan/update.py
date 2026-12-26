@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 class UpdateEntity(Entity, update.UpdateEntity):
     if TYPE_CHECKING:
         parent: Final[Device]  # type: ignore[override]
-        device: Final[BaseDevice]
+        device: Final[BaseDevice]  # type: ignore
         """The PhysicalDevice associated with this entity. Could be either a subdevice or a plain device."""
         latest_version_info: (
             LatestVersionType | None
@@ -48,6 +48,12 @@ class UpdateEntity(Entity, update.UpdateEntity):
     def __init__(
         self, device: "BaseDevice", parent: "Device", supports_install: bool, /
     ):
+        # We're now totally disabling UpdateEntity features agreeing with Meross Support
+        # until a new cloud api is released (actually under development - likely due in 2027Q1-Q2).
+        # Current meross_lan code is left almost untouched with this class behaving much like a 'mock'
+        # so that we don't need to patch existing code (or just patch it the less)
+        # Related code patches are marked UPDATEENTITY_PATCH
+        raise NotImplementedError("UpdateEntity has been disabled in meross_lan")
         self.device = device
         self.latest_version_info = None
         self.title = device.display_name

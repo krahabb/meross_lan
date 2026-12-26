@@ -42,6 +42,8 @@ async def test_hub_update_device_info_subdevices(
             device.update_device_info(device_info, profile)  # type: ignore
 
         log_exception.assert_not_called()
+
         for info in subdevices_info:
             subdevice = device.subdevices[info[mc.KEY_SUBDEVICEID]]
-            assert subdevice.update_firmware is not None
+            # UPDATEENTITY_PATCH
+            assert subdevice.update_firmware is None

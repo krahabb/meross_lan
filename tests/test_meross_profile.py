@@ -321,11 +321,13 @@ async def test_meross_profile_with_device(
         ) and device_entry.name == tc.MOCK_PROFILE_MSS310_DEVNAME
         assert cloudapi_mock.api_calls[cloudapi.API_DEVICE_DEVLIST_PATH] == 1
 
+        # UPDATEENTITY_PATCH
+        assert not device.update_firmware
         # now check if a new fw is correctly managed in update entity
-        update_firmware = device.update_firmware
-        assert update_firmware
-        update_firmware_state = device_context.get_hass_state(update_firmware.entity_id)
-        assert update_firmware_state and update_firmware_state.state == "off"
+        # update_firmware = device.update_firmware
+        # assert update_firmware
+        # update_firmware_state = device_context.get_hass_state(update_firmware.entity_id)
+        # assert update_firmware_state and update_firmware_state.state == "off"
 
         latest_version = tc.MOCK_CLOUDAPI_DEVICE_LATESTVERSION[0]
         latest_version[mc.KEY_TYPE] = device.descriptor.type
@@ -335,8 +337,9 @@ async def test_meross_profile_with_device(
             mlc.PARAM_CLOUDPROFILE_QUERY_DEVICELIST_TIMEOUT + 1
         )
 
-        update_firmware_state = device_context.get_hass_state(update_firmware.entity_id)
-        assert update_firmware_state and update_firmware_state.state == "on"
+        # UPDATEENTITY_PATCH
+        # update_firmware_state = device_context.get_hass_state(update_firmware.entity_id)
+        # assert update_firmware_state and update_firmware_state.state == "on"
 
         # this conditions needs testing after the mqtt client schedule_connect
         # executor code has been done. No effort to reliably assert that

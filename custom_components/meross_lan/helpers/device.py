@@ -879,6 +879,23 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
     async def async_setup_entry(
         self, hass: "HomeAssistant", config_entry: "ConfigEntry"
     ):
+        # UPDATEENTITY_PATCH
+        # We're now removing registered update entities until we re-enable the
+        # feature in code
+        try:
+            ent_reg = self.parent.entity_registry
+            for entry in ent_reg.entities.get_entries_for_config_entry_id(
+                config_entry.entry_id
+            ):
+                if (
+                    entry.domain == UpdateEntity.PLATFORM
+                    and entry.platform == mlc.DOMAIN
+                ):
+                    ent_reg.async_remove(entry.entity_id)
+        except Exception as e:
+            # Shouldnt really fail though
+            pass
+
         if self.descriptor.is_hub:
             # dynamic subclassing of Device instance
             if TYPE_CHECKING:
@@ -1722,7 +1739,9 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                             self.device_registry.async_update_device(
                                 device_entry.id, name=channel_name
                             )
-            # check for firmware updates too
+
+            # UPDATEENTITY_PATCH
+            return
             if not self.update_firmware:
                 self.update_firmware = UpdateEntity(self, self, True)
             self.update_firmware.update_latest_version(

@@ -271,6 +271,8 @@ class Hub(mld.Device):
         self.parse_digest(self.descriptor.digest[mc.KEY_HUB])
 
     def _handle_Appliance_Hub_ExtraInfo(self, message: "MerossMessage", /):
+        # UPDATEENTITY_PATCH
+        return
         self.subdevices_upgrade = frozenset(
             extrainfo_subdev[mc.KEY_TYPE]
             for extrainfo_subdev in message.payload[mc.KEY_EXTRAINFO][
@@ -445,15 +447,15 @@ class SubDevice(mld.BaseDevice, device.SubDevice, device.NamespaceParser):
             subdevice_info.get("subDeviceType", descriptor.type),
             subdevice_info.get("subDeviceSubType", descriptor.subType),
         )
-
         self.update_device_registry(
             name=subdevice_info.get(mc.KEY_SUBDEVICENAME) or descriptor.productname,
         )
+        # UPDATEENTITY_PATCH
+        return
         if not self.update_firmware:
             self.update_firmware = UpdateEntity(
                 self, self.parent, descriptor.type in self.parent.subdevices_upgrade
             )
-
         self.update_firmware.update_latest_version(
             profile.get_latest_version(descriptor)
         )
