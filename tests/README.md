@@ -4,7 +4,7 @@ While tests aren't required to publish a custom component for Home Assistant, th
 
 # Getting Started
 
-To begin, it is recommended to create a virtual environment to install dependencies:
+To begin with, it is recommended to create a virtual environment to install dependencies:
 ```bash
 python3 -m venv venv
 source venv/bin/activate
@@ -13,12 +13,13 @@ source venv/bin/activate
 You can then install the dependencies that will allow you to run tests:
 `pip3 install -r requirements_test.txt.`
 
-This will install `homeassistant`, `pytest`, and `pytest-homeassistant-custom-component`, a plugin which allows you to leverage helpers that are available in Home Assistant for core integration tests.
+This will install the latest supported `homeassistant` core and related dependencies in order to run the tests.
+
+In case you need to run tests against an older HA core version, you'd need to manually patch the `requirements_test.txt` (up to a certain extent - no guarantees)
 
 # Useful commands
 
 Command | Description
 ------- | -----------
 `pytest tests/` | This will run all tests in `tests/` and tell you how many passed/failed
-`pytest --durations=10 --cov-report term-missing --cov=custom_components.meross_lan tests` | This tells `pytest` that your target module to test is `custom_components.meross_lan` so that it can give you a [code coverage](https://en.wikipedia.org/wiki/Code_coverage) summary, including % of code that was executed and the line numbers of missed executions.
-`pytest tests/test_init.py -k test_setup_unload_and_reload_entry` | Runs the `test_setup_unload_and_reload_entry` test function located in `tests/test_init.py`
+Refer to pytest cli for extensive configuration and options.
