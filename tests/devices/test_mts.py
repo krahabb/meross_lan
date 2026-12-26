@@ -18,7 +18,14 @@ from custom_components.meross_lan.merossclient.protocol.namespaces import (
 from tests import helpers
 
 if TYPE_CHECKING:
+    from typing import Any
+
     from homeassistant.core import HomeAssistant
+
+    from custom_components.meross_lan.binary_sensor import BinarySensorParser
+    from custom_components.meross_lan.helpers.device import Device
+    from custom_components.meross_lan.number import NumberParser
+    from custom_components.meross_lan.switch import SwitchParser
 
 # entity_key kept as in mts300 for unique_id compatibility
 KEY_CALIBRATION_HUMIDITY = "calibration_humidity"
@@ -29,7 +36,7 @@ KEY_WINDOWOPENED_DETECT = (
 KEY_STANDBYVIEW = f"{mn.Appliance_Control_Screen_Brightness.slug}__standbyView"
 
 
-def _get_entity(device, entity_key: str):
+def _get_entity(device: "Device", entity_key: str) -> Any:
     for entity in device.entities.values():
         if entity.entity_key == entity_key:
             return entity
@@ -47,9 +54,9 @@ async def test_mts215b_entities(request, hass: "HomeAssistant"):
     ) as device_context:
         device = device_context.device
 
-        number_humi = _get_entity(device, KEY_CALIBRATION_HUMIDITY)
-        switch_detect = _get_entity(device, KEY_WINDOWOPENED_DETECT)
-        switch_standbyview = _get_entity(device, KEY_STANDBYVIEW)
+        number_humi: "NumberParser" = _get_entity(device, KEY_CALIBRATION_HUMIDITY)
+        switch_detect: "SwitchParser" = _get_entity(device, KEY_WINDOWOPENED_DETECT)
+        switch_standbyview: "SwitchParser" = _get_entity(device, KEY_STANDBYVIEW)
         assert number_humi and switch_detect and switch_standbyview
 
         humi_value = _emulator_state(
@@ -91,7 +98,7 @@ async def test_mts215b_controls(request, hass: "HomeAssistant"):
         device = device_context.device
 
         # humidity calibration
-        number_humi = _get_entity(device, KEY_CALIBRATION_HUMIDITY)
+        number_humi: "NumberParser" = _get_entity(device, KEY_CALIBRATION_HUMIDITY)
         assert number_humi.native_step == 1  # whole percent steps as in the app
         await number_humi.async_set_native_value(-7)
         # the request is debounced
@@ -106,11 +113,11 @@ async def test_mts215b_controls(request, hass: "HomeAssistant"):
         )
         assert number_humi.native_value == -7
         # temperature calibration must not be affected
-        number_temp = _get_entity(device, "calibration")
+        number_temp: "NumberParser" = _get_entity(device, "calibration")
         assert number_temp and number_temp.native_value == 0
 
         # open window detection
-        switch_detect = _get_entity(device, KEY_WINDOWOPENED_DETECT)
+        switch_detect: "SwitchParser" = _get_entity(device, KEY_WINDOWOPENED_DETECT)
         await switch_detect.async_turn_off()
         assert (
             _emulator_state(
@@ -129,7 +136,7 @@ async def test_mts215b_controls(request, hass: "HomeAssistant"):
         assert switch_detect.is_on is True
 
         # streamlined standby view: 1 = on, 2 = off
-        switch_standbyview = _get_entity(device, KEY_STANDBYVIEW)
+        switch_standbyview: "SwitchParser" = _get_entity(device, KEY_STANDBYVIEW)
         await switch_standbyview.async_turn_on()
         assert (
             _emulator_state(
@@ -177,7 +184,7 @@ async def test_mts215b_screen_brightness_precreated(request, hass: "HomeAssistan
     ) as device_context:
         device = device_context.device
         for entity_key in ("screenbrightness_operation", "screenbrightness_standby"):
-            entity = _get_entity(device, entity_key)
+            entity: "NumberParser" = _get_entity(device, entity_key)
             assert entity, entity_key
             assert entity.native_value is None
         assert _get_entity(device, KEY_STANDBYVIEW) is None
@@ -195,6 +202,6 @@ async def test_mts215b_window_opened_precreated(request, hass: "HomeAssistant"):
         request, hass, emulator, auto_poll=True
     ) as device_context:
         device = device_context.device
-        entity = _get_entity(device, mc.KEY_WINDOWOPENED)
+        entity: "BinarySensorParser" = _get_entity(device, mc.KEY_WINDOWOPENED)
         assert entity and entity.entity_id
         assert _get_entity(device, KEY_WINDOWOPENED_DETECT) is None
