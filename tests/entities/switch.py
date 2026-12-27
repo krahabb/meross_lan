@@ -27,6 +27,7 @@ class EntityTest(ToggleEntityComponentTest):
     # namespace
     DIGEST_ENTITIES = {
         mc.KEY_TOGGLEX: [switch.ToggleX],
+        mc.KEY_GARAGEDOOR: [gd.GarageStopSwitch],
     }
     NAMESPACES_ENTITIES = {
         mn.Appliance_Config_Alarm: [switch.SwitchParser],

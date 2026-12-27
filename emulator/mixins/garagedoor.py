@@ -15,13 +15,21 @@ from custom_components.meross_lan.merossclient.protocol import (
 if TYPE_CHECKING:
     from custom_components.meross_lan.merossclient.protocol import types as mt
 
-    from . import Emulator
+    from . import Emulator, EmulatorDescriptor
 
 
 class GarageDoorMixin(Emulator if TYPE_CHECKING else object):
 
     OPENDURATION = 2
     CLOSEDURATION = 10
+    # full travel time when opening: a 'close' received in the meantime just
+    # stops the door midway (as many openers do when the button is pressed again)
+    OPENTRAVEL = 20
+
+    def __init__(self, descriptor: "EmulatorDescriptor", /, **kwargs):
+        # channel -> time at which the door will be fully open
+        self._opening_until: dict[int, float] = {}
+        super().__init__(descriptor, **kwargs)
 
     def _scheduler(self):
         super()._scheduler()
@@ -83,7 +91,14 @@ class GarageDoorMixin(Emulator if TYPE_CHECKING else object):
             p_response = dict(p_channel_state)
             p_response[mc.KEY_EXECUTE] = 1
         request_open = p_channel_payload[mc.KEY_OPEN]
+        loop = asyncio.get_event_loop()
+        channel = p_channel_state[mc.KEY_CHANNEL]
         if request_open != p_channel_state[mc.KEY_OPEN]:
+            if request_open:
+                self._opening_until[channel] = loop.time() + self.OPENTRAVEL
+            elif loop.time() < self._opening_until.pop(channel, 0):
+                # stopped midway: the contact keeps reading 'open'
+                return mc.METHOD_SETACK, {mc.KEY_STATE: p_response}
 
             def _state_update_callback():
                 p_channel_state[mc.KEY_OPEN] = request_open
@@ -92,7 +107,7 @@ class GarageDoorMixin(Emulator if TYPE_CHECKING else object):
                         mn.Appliance_GarageDoor_State, p_channel_state
                     )
 
-            asyncio.get_event_loop().call_later(
+            loop.call_later(
                 self.OPENDURATION if request_open else self.CLOSEDURATION,
                 _state_update_callback,
             )

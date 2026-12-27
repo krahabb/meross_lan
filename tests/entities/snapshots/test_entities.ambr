@@ -698,6 +698,14 @@
       'supported_features': None,
       'unique_id': '01234567890123456789012345678906_0_problem',
     }),
+    '0_stop_while_opening': dict({
+      'class': <class 'custom_components.meross_lan.devices.garagedoor.GarageStopSwitch'>,
+      'device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
+      'index': NoneIndexValue({
+      }),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678906_0_stop_while_opening',
+    }),
     'appliance_system_debug__cloud_linkStatus': dict({
       'class': <class 'custom_components.meross_lan.devices.system_debug.SystemDebugCloudConnection'>,
       'device_class': <BinarySensorDeviceClass.CONNECTIVITY: 'connectivity'>,
@@ -3148,6 +3156,14 @@
       'supported_features': None,
       'unique_id': '01234567890123456789012345678910_0_problem',
     }),
+    '0_stop_while_opening': dict({
+      'class': <class 'custom_components.meross_lan.devices.garagedoor.GarageStopSwitch'>,
+      'device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
+      'index': NoneIndexValue({
+      }),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678910_0_stop_while_opening',
+    }),
     'appliance_system_debug__cloud_linkStatus': dict({
       'class': <class 'custom_components.meross_lan.devices.system_debug.SystemDebugCloudConnection'>,
       'device_class': <BinarySensorDeviceClass.CONNECTIVITY: 'connectivity'>,
@@ -4365,6 +4381,14 @@
       'supported_features': None,
       'unique_id': '01234567890123456789012345678913_1_problem',
     }),
+    '1_stop_while_opening': dict({
+      'class': <class 'custom_components.meross_lan.devices.garagedoor.GarageStopSwitch'>,
+      'device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
+      'index': NoneIndexValue({
+      }),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678913_1_stop_while_opening',
+    }),
     '2_config_buzzerEnable': dict({
       'class': <class 'custom_components.meross_lan.devices.garagedoor.GarageConfigSwitch'>,
       'device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
@@ -4421,6 +4445,14 @@
       'supported_features': None,
       'unique_id': '01234567890123456789012345678913_2_problem',
     }),
+    '2_stop_while_opening': dict({
+      'class': <class 'custom_components.meross_lan.devices.garagedoor.GarageStopSwitch'>,
+      'device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
+      'index': NoneIndexValue({
+      }),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678913_2_stop_while_opening',
+    }),
     '3_config_buzzerEnable': dict({
       'class': <class 'custom_components.meross_lan.devices.garagedoor.GarageConfigSwitch'>,
       'device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
@@ -4476,6 +4508,14 @@
       }),
       'supported_features': None,
       'unique_id': '01234567890123456789012345678913_3_problem',
+    }),
+    '3_stop_while_opening': dict({
+      'class': <class 'custom_components.meross_lan.devices.garagedoor.GarageStopSwitch'>,
+      'device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
+      'index': NoneIndexValue({
+      }),
+      'supported_features': None,
+      'unique_id': '01234567890123456789012345678913_3_stop_while_opening',
     }),
     'appliance_system_debug__cloud_linkStatus': dict({
       'class': <class 'custom_components.meross_lan.devices.system_debug.SystemDebugCloudConnection'>,
@@ -9507,6 +9547,14 @@
       'supported_features': None,
       'unique_id': '0123456789012345678901234567891C_1_problem',
     }),
+    '1_stop_while_opening': dict({
+      'class': <class 'custom_components.meross_lan.devices.garagedoor.GarageStopSwitch'>,
+      'device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
+      'index': NoneIndexValue({
+      }),
+      'supported_features': None,
+      'unique_id': '0123456789012345678901234567891C_1_stop_while_opening',
+    }),
     '2_config_buzzerEnable': dict({
       'class': <class 'custom_components.meross_lan.devices.garagedoor.GarageConfigSwitch'>,
       'device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
@@ -9589,6 +9637,14 @@
       'supported_features': None,
       'unique_id': '0123456789012345678901234567891C_2_problem',
     }),
+    '2_stop_while_opening': dict({
+      'class': <class 'custom_components.meross_lan.devices.garagedoor.GarageStopSwitch'>,
+      'device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
+      'index': NoneIndexValue({
+      }),
+      'supported_features': None,
+      'unique_id': '0123456789012345678901234567891C_2_stop_while_opening',
+    }),
     '3_config_buzzerEnable': dict({
       'class': <class 'custom_components.meross_lan.devices.garagedoor.GarageConfigSwitch'>,
       'device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
@@ -9670,6 +9726,14 @@
       }),
       'supported_features': None,
       'unique_id': '0123456789012345678901234567891C_3_problem',
+    }),
+    '3_stop_while_opening': dict({
+      'class': <class 'custom_components.meross_lan.devices.garagedoor.GarageStopSwitch'>,
+      'device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
+      'index': NoneIndexValue({
+      }),
+      'supported_features': None,
+      'unique_id': '0123456789012345678901234567891C_3_stop_while_opening',
     }),
     'appliance_system_debug__cloud_linkStatus': dict({
       'class': <class 'custom_components.meross_lan.devices.system_debug.SystemDebugCloudConnection'>,
