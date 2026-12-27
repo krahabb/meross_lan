@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, override
 
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_registry import RegistryEntryDisabler
+from homeassistant.helpers.restore_state import RestoredExtraData
 from homeassistant.util.dt import now
 
 from ..binary_sensor import BinarySensorEntity
@@ -356,7 +357,21 @@ class GarageDoor(Cover.RestoreEntity, Cover):
                     )
                 except KeyError:
                     pass
+                if restored_state.extra_data and not self.is_closed:
+                    # stopped midway: this is reset as soon as the door reads closed
+                    extra_data = restored_state.extra_data.as_dict()
+                    self._partially_open = extra_data.get("partially_open", False)
+                    self._close_ready = extra_data.get("close_ready", 0.0)
         await Cover.async_added_to_hass(self)
+
+    @property
+    def extra_restore_state_data(self):
+        return RestoredExtraData(
+            {
+                "partially_open": self._partially_open,
+                "close_ready": self._close_ready,
+            }
+        )
 
     # interface: cover.CoverEntity
     @property

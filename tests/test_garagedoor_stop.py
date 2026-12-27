@@ -191,3 +191,32 @@ async def test_close_after_stop(request, hass, stop_after, ready_after):
         assert door.state.state == haec.CoverState.CLOSING
         await door.async_warp(40)
         assert door.state.state == haec.CoverState.CLOSED
+
+
+async def test_stop_state_survives_reload(request, hass):
+    """A reload after a stop keeps the door partially open and the wait before close."""
+    async with helpers.DeviceContext(
+        request, hass, _build(TRACES[0]), auto_poll=True
+    ) as ctx:
+        door = _Door(ctx)
+        await door.async_enable_stop()
+        await door.async_call(haec.SERVICE_OPEN_COVER)
+        await door.async_warp(12)
+        await door.async_call(haec.SERVICE_STOP_COVER)
+        transition_duration = door.entity._transition_duration
+
+        old_entity = door.entity
+        assert await hass.config_entries.async_reload(ctx.config_entry_id)
+        await hass.async_block_till_done()
+        await door.async_warp(5)
+        assert door.entity is not old_entity
+        assert door.state.state == haec.CoverState.OPEN
+
+        with pytest.raises(HomeAssistantError, match="can be closed in"):
+            await door.async_call(haec.SERVICE_CLOSE_COVER)
+
+        await door.async_warp(65)
+        await door.async_call(haec.SERVICE_CLOSE_COVER)
+        await door.async_warp(40)
+        assert door.state.state == haec.CoverState.CLOSED
+        assert door.entity._transition_duration == transition_duration
