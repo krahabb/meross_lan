@@ -100,7 +100,6 @@ class DeviceCfgParser(MappingParser):
         mc.KEY_UNITCFG: MappingParser.DEF(
             optional_parser_defs={
                 mc.KEY_TEMPUNIT: SelectParser.DEF(
-                    entity_key=f"{mn.Appliance_Config_DeviceCfg.slug}__{mc.KEY_UNITCFG}_{mc.KEY_TEMPUNIT}",
                     options_map={
                         mc.TEMPUNIT_CELSIUS: mlc.hac.UnitOfTemperature.CELSIUS,
                         mc.TEMPUNIT_FAHRENHEIT: mlc.hac.UnitOfTemperature.FAHRENHEIT,

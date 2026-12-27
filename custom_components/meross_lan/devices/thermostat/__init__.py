@@ -345,15 +345,14 @@ class MtsHoldAction(SelectParser):
 
 class MtsTempUnit(SelectParser):
 
-    # TODO: if we want to 'share this common config deg, just define a symbol of its own since accessing
-    # through _INIT_parser_defs is cumbersome and unmaintenable
-    _tempunit_cfg: "mt.JsonMapping" = DeviceCfgParser._INIT_optional_parser_defs[mc.KEY_UNITCFG]["optional_parser_defs"][mc.KEY_TEMPUNIT]  # type: ignore
-
     _INIT_entity_key = "display_temperature_unit"
     _INIT_key_value = SelectParser.KeyValue(mc.KEY_TEMPUNIT)
-    _INIT_options_map = _tempunit_cfg["options_map"]
+    _INIT_options_map = {
+        mc.TEMPUNIT_CELSIUS: mlc.hac.UnitOfTemperature.CELSIUS,
+        mc.TEMPUNIT_FAHRENHEIT: mlc.hac.UnitOfTemperature.FAHRENHEIT,
+    }
 
-    _attr_translation_key = _tempunit_cfg["entity_key"]
+    _attr_translation_key = "appliance_config_devicecfg-unitcfg_tempunit"
 
 
 class MtsThermostatClimate(MtsClimate):
