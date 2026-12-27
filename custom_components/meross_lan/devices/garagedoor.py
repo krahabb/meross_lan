@@ -406,6 +406,8 @@ class GarageDoor(Cover.RestoreEntity, Cover):
         """
         if not self.is_opening:
             raise HomeAssistantError("The door can only be stopped while opening")
+        # an overlapping stop might reset this while we're waiting for the response
+        transition_start = self._transition_start
         response = await self.async_request_payload({mc.KEY_OPEN: 0})
         p_state = self._get_response_state(response)
         if not (p_state and p_state[mc.KEY_OPEN] and p_state.get(mc.KEY_EXECUTE, 1)):
@@ -414,13 +416,14 @@ class GarageDoor(Cover.RestoreEntity, Cover):
             raise HomeAssistantError("The door did not accept the stop request")
         # the closing time starts when the device executes the (maybe delayed) pulse
         self._close_ready = (
-            max(self.time(), self._transition_start + self.PARAM_STOP_HOLDOFF)
+            max(self.time(), transition_start + self.PARAM_STOP_HOLDOFF)
             + (self.doorCloseDuration.native_value or self._transition_duration)
             + 1
         )
         self._transition_cancel()
         self._partially_open = True
         self.is_closed = False
+        self.binary_sensor_timeout.update_ok(False)
         self.flush_state()
 
     # interface: self

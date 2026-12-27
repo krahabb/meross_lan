@@ -1,5 +1,6 @@
 """Tests for the optional 'stop while opening' feature of garage doors."""
 
+import asyncio
 from unittest.mock import patch
 
 from homeassistant.components import cover as haec, switch as haes
@@ -220,3 +221,57 @@ async def test_stop_state_survives_reload(request, hass):
         await door.async_warp(40)
         assert door.state.state == haec.CoverState.CLOSED
         assert door.entity._transition_duration == transition_duration
+
+
+async def test_overlapping_stops(request, hass):
+    """Two stops sent together must not shorten the wait before closing."""
+    async with helpers.DeviceContext(
+        request, hass, _build(TRACES[0]), auto_poll=True
+    ) as ctx:
+        door = _Door(ctx)
+        await door.async_enable_stop()
+        await door.async_call(haec.SERVICE_OPEN_COVER)
+        await door.async_warp(3)
+        entity = door.entity
+        close_ready = (
+            entity._transition_start
+            + entity.PARAM_STOP_HOLDOFF
+            + entity.doorCloseDuration.native_value
+        )
+        ack = await entity.async_request_payload({mc.KEY_OPEN: 0})
+        both_sent = asyncio.Event()
+        sent = []
+
+        async def _async_request_payload(payload):
+            sent.append(payload)
+            if len(sent) == 2:
+                both_sent.set()
+            await both_sent.wait()
+            return ack
+
+        with patch.object(
+            GarageDoor, "async_request_payload", side_effect=_async_request_payload
+        ):
+            await asyncio.gather(entity.async_stop_cover(), entity.async_stop_cover())
+        assert len(sent) == 2
+        assert entity._close_ready >= close_ready
+        assert door.state.state == haec.CoverState.OPEN
+
+
+async def test_stop_clears_problem(request, hass):
+    """An accepted stop proves the door opened: clear a previous opening timeout."""
+    device = _build(TRACES[0])
+    async with helpers.DeviceContext(request, hass, device, auto_poll=True) as ctx:
+        door = _Door(ctx)
+        await door.async_enable_stop()
+        problem = door.entity.binary_sensor_timeout
+        problem.update_timeout(False)
+        assert problem.is_on
+        await door.async_call(haec.SERVICE_OPEN_COVER)
+        # the contact opens but the stop reply is the first to tell
+        device.descriptor.digest[mc.KEY_GARAGEDOOR][0][mc.KEY_OPEN] = 1
+        await door.async_call(haec.SERVICE_STOP_COVER)
+        await door.async_warp(65)
+        assert door.state.state == haec.CoverState.OPEN
+        assert not problem.is_on
+        assert problem.ATTR_TRANSITION_TARGET not in problem.extra_state_attributes
