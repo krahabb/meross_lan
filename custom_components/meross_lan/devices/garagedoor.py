@@ -1,6 +1,9 @@
+from math import ceil
 from typing import TYPE_CHECKING, override
 
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_registry import RegistryEntryDisabler
+from homeassistant.helpers.restore_state import RestoredExtraData
 from homeassistant.util.dt import now
 
 from ..binary_sensor import BinarySensorEntity
@@ -14,7 +17,7 @@ from ..merossclient.device.handler import (
 )
 from ..merossclient.protocol import const as mc, namespaces as mn
 from ..number import EmulatedNumber, NumberParser
-from ..switch import SwitchParser
+from ..switch import EmulatedSwitch, SwitchParser
 
 if TYPE_CHECKING:
     from typing import Any, Final, NotRequired, Unpack
@@ -267,6 +270,26 @@ class GarageDoorConfig(MappingParserHandler):
         self.handler = handler
 
 
+class GarageStopSwitch(EmulatedSwitch):
+    """
+    Opt-in for the 'stop' feature of GarageDoor (see GarageDoor.async_stop_cover).
+    """
+
+    _INIT_entity_key = "stop_while_opening"
+    _INIT_is_on = False
+
+    # HA core entity attributes:
+    # always available: an 'unavailable' state would be restored as 'off' when
+    # the config entry is reloaded while the device is offline
+    _attr_available = True
+    _attr_name = "Stop while opening"
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        # the restored state might enable the feature in the (already added) cover
+        self.flush_state()
+
+
 class GarageDoor(Cover.RestoreEntity, Cover):
 
     if TYPE_CHECKING:
@@ -274,12 +297,15 @@ class GarageDoor(Cover.RestoreEntity, Cover):
         ENTITY_DEFS: dict[str, type[GarageConfigMixin]]
 
         binary_sensor_timeout: GarageTimeoutBinarySensor
+        switch_stop: GarageStopSwitch
         doorEnable: GarageEnableSwitch
         doorCloseDuration: NumberEntity | _DurationHelper
         doorOpenDuration: NumberEntity | _DurationHelper
 
     PARAM_TRANSITION_MAXDURATION = 60
     PARAM_TRANSITION_MINDURATION = 10
+    # time since 'open' before the device executes another command (measured around 9 sec)
+    PARAM_STOP_HOLDOFF = 10
     ATTR_TRANSITION_DURATION = "transition_duration"
 
     # HA core entity attributes:
@@ -288,9 +314,12 @@ class GarageDoor(Cover.RestoreEntity, Cover):
 
     __slots__ = (
         "_config",
+        "_close_ready",
+        "_partially_open",
         "_transition_duration",
         "_transition_start",
         "binary_sensor_timeout",
+        "switch_stop",
         *GarageDoorMultipleConfig._INIT_optional_parser_defs.keys(),
     )
 
@@ -299,11 +328,15 @@ class GarageDoor(Cover.RestoreEntity, Cover):
             self.PARAM_TRANSITION_MAXDURATION + self.PARAM_TRANSITION_MINDURATION
         ) / 2
         self._transition_start = 0.0
+        self._close_ready = 0.0
+        self._partially_open = False
         self.extra_state_attributes = {
             self.ATTR_TRANSITION_DURATION: self._transition_duration
         }
         Cover.__init__(self, id, device, **kwargs)
         self.binary_sensor_timeout = GarageTimeoutBinarySensor(self)
+        self.switch_stop = GarageStopSwitch(self)
+        self.switch_stop.register_state_callback(self.flush_state)
         # garage run timeouts config availability is rather articulated across different fw.
         # This approach allows to have dynamic entities that adapt to the actual device capabilities
         # while still providing a fallback solution to cover the cases where the
@@ -324,14 +357,74 @@ class GarageDoor(Cover.RestoreEntity, Cover):
                     )
                 except KeyError:
                     pass
+                if restored_state.extra_data and not self.is_closed:
+                    # stopped midway: this is reset as soon as the door reads closed
+                    extra_data = restored_state.extra_data.as_dict()
+                    self._partially_open = extra_data.get("partially_open", False)
+                    self._close_ready = extra_data.get("close_ready", 0.0)
         await Cover.async_added_to_hass(self)
 
+    @property
+    def extra_restore_state_data(self):
+        return RestoredExtraData(
+            {
+                "partially_open": self._partially_open,
+                "close_ready": self._close_ready,
+            }
+        )
+
     # interface: cover.CoverEntity
+    @property
+    def supported_features(self):
+        if self.switch_stop.is_on:
+            return self._attr_supported_features | Cover.EntityFeature.STOP
+        return self._attr_supported_features
+
     async def async_open_cover(self, **kwargs):
         await self.async_request_position(1)
 
     async def async_close_cover(self, **kwargs):
+        if self._partially_open and (
+            (remaining := self._close_ready - self.time()) > 0
+        ):
+            # see async_stop_cover: the device would acknowledge but not move
+            raise HomeAssistantError(
+                f"The door was just stopped: it can be closed in {ceil(remaining)} seconds"
+            )
         await self.async_request_position(0)
+
+    async def async_stop_cover(self, **kwargs):
+        """
+        The device has no 'stop' command: it only pulses the opener push button input.
+        Many openers stop when the button is pressed again while the door is opening so,
+        when the user opts in (switch_stop), we get there by sending a 'close' request.
+        This works only while opening: when closing, the device ignores another 'close'.
+        On msg100 the device appears to hold this pulse until around 9 seconds after the
+        'open' request so an early stop is executed later than requested.
+        After that, the device thinks it is closing the door and it ignores (still
+        acknowledging) any other 'close' until doorCloseDuration expires.
+        """
+        if not self.is_opening:
+            raise HomeAssistantError("The door can only be stopped while opening")
+        # an overlapping stop might reset this while we're waiting for the response
+        transition_start = self._transition_start
+        response = await self.async_request_payload({mc.KEY_OPEN: 0})
+        p_state = self._get_response_state(response)
+        if not (p_state and p_state[mc.KEY_OPEN] and p_state.get(mc.KEY_EXECUTE, 1)):
+            # The contact still reads 'closed' (or the command was refused) so the
+            # door keeps opening: don't touch the ongoing transition.
+            raise HomeAssistantError("The door did not accept the stop request")
+        # the closing time starts when the device executes the (maybe delayed) pulse
+        self._close_ready = (
+            max(self.time(), transition_start + self.PARAM_STOP_HOLDOFF)
+            + (self.doorCloseDuration.native_value or self._transition_duration)
+            + 1
+        )
+        self._transition_cancel()
+        self._partially_open = True
+        self.is_closed = False
+        self.binary_sensor_timeout.update_ok(False)
+        self.flush_state()
 
     # interface: self
     async def async_request_position(self, open_request: int, /):
@@ -355,18 +448,10 @@ class GarageDoor(Cover.RestoreEntity, Cover):
         """
         self._transition_cancel()
 
-        p_state = response.payload[mc.KEY_STATE]
-        if type(p_state) is list:
-            p_state = self._get_channel_state(p_state)
-            if p_state is None:
-                self.log(
-                    self.WARNING,
-                    "Missing channel state in response payload: %s",
-                    str(response.payload),
-                    timeout=14400,
-                )
-                self.flush_state()
-                return
+        p_state = self._get_response_state(response)
+        if p_state is None:
+            self.flush_state()
+            return
         _open = p_state[mc.KEY_OPEN]
         self.is_closed = not _open
         if p_state.get(mc.KEY_EXECUTE) and open_request != _open:
@@ -389,6 +474,20 @@ class GarageDoor(Cover.RestoreEntity, Cover):
             )
 
         self.flush_state()
+
+    def _get_response_state(self, response: "MerossMessage", /) -> "dict | None":
+        """Extracts our channel state from the SETACK (see async_request_position)."""
+        p_state = response.payload[mc.KEY_STATE]
+        if type(p_state) is list:
+            p_state = self._get_channel_state(p_state)
+            if p_state is None:
+                self.log(
+                    self.WARNING,
+                    "Missing channel state in response payload: %s",
+                    str(response.payload),
+                    timeout=14400,
+                )
+        return p_state
 
     def _get_channel_state(self, p_state: list, /) -> "dict | None":
         """Extracts our channel state from a list payload in the SETACK. This also
@@ -435,11 +534,15 @@ class GarageDoor(Cover.RestoreEntity, Cover):
             # Also to note: if we're on HTTP this sampled time could happen anyway after the 'real'
             # state switched to 'closed' so we're likely going to measure in exceed of real transition duration
             if is_closed:
-                transition_duration = self.parent.last_rx_epoch - self._transition_start
-                # autoregression filtering applying 20% of last updated sample
-                self._update_transition_duration(
-                    int((4 * self._transition_duration + transition_duration) / 5)
-                )
+                if not self._partially_open:
+                    # a run from a partially open door is not a good sample
+                    transition_duration = (
+                        self.parent.last_rx_epoch - self._transition_start
+                    )
+                    # autoregression filtering applying 20% of last updated sample
+                    self._update_transition_duration(
+                        int((4 * self._transition_duration + transition_duration) / 5)
+                    )
                 self._transition_cancel()
             self.binary_sensor_timeout.update_ok(is_closed)
         elif self.binary_sensor_timeout.is_on and (
@@ -454,6 +557,8 @@ class GarageDoor(Cover.RestoreEntity, Cover):
             # transition commanded from HA.
             self.binary_sensor_timeout.update_ok(is_closed)
 
+        if is_closed:
+            self._partially_open = False
         self.is_closed = is_closed
         self.flush_state()
 

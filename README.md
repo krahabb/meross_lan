@@ -105,6 +105,7 @@ This list might not be exhaustive since newer devices are being marketed every n
   - [MRS100](https://www.meross.com/product/91/article/): Smart WiFi Roller Shutter
   - [MSG100](https://www.meross.com/product/29/article/): Smart WiFi Garage Door Opener
   - [MSG200](https://www.meross.com/en-gc/smart-garage-door-opener/homekit-garage-door-opener/68): Smart WiFi Garage Door Opener (3 channels)
+  - Garage doors can optionally be stopped while opening: turn on the 'Stop while opening' configuration switch (off by default). This presses the opener button a second time so it only works if your opener stops when you do that by hand. MSG100 might delay the stop until around 9 seconds after opening started. After a stop, wait for the configured close duration before closing the door.
 - Humidifiers
   - [MSXH0](https://www.meross.com/Detail/47/Smart%20Wi-Fi%20Humidifier) [experimental]: Smart WiFi Humidifier
   - [MOD100](https://www.meross.com/Detail/93/Smart%20Wi-Fi%20Essential%20Oil%20Diffuser) [experimental]: Smart WiFi Essential Oil Diffuser
