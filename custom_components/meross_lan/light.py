@@ -471,7 +471,7 @@ class Light(LightBase):
         self.cancel_callback(self._transition_callback)
 
         if not kwargs:
-            await self.async_request_onoff(1)
+            await self.async_request_on()
             return
 
         _light = dict(self.ns_value)
@@ -514,14 +514,17 @@ class Light(LightBase):
             self._transition_schedule(_t_duration)
 
     async def async_turn_off(self, **kwargs):
-        await self.async_request_onoff(0)
+        if self.handler_togglex:
+            await self.handler_togglex.async_set_parse({mc.KEY_ONOFF: 0}, self)
+        else:
+            await self.async_request_parse_ex({mc.KEY_ONOFF: 0})
 
     # interface: self
-    async def async_request_onoff(self, onoff: int):
+    async def async_request_on(self, /):
         if self.handler_togglex:
-            await self.handler_togglex.async_set_parse({mc.KEY_ONOFF: onoff}, self)
+            await self.handler_togglex.async_set_parse({mc.KEY_ONOFF: 1}, self)
         else:
-            await self.async_request_parse_ex({mc.KEY_ONOFF: onoff})
+            await self.async_request_parse(self.ns_value | {mc.KEY_ONOFF: 1})
 
     async def async_request_light_on_flush(self, _light: "mt.JsonDict", /):
         if mc.KEY_ONOFF in _light:
@@ -728,7 +731,7 @@ class EffectLight(Light):
                 )
                 self(_light)
                 if not self.is_on:
-                    await self.async_request_onoff(1)
+                    await self.async_request_on()
             return
 
         if ATTR_BRIGHTNESS in kwargs:
@@ -748,7 +751,9 @@ class EffectLight(Light):
                     self.brightness = brightness
                     self.flush_state()
                     if not self.is_on:
-                        await self.async_request_onoff(1)
+                        # TODO: assert togglex and go straigth?
+                        # we need to get clear of these euristics..
+                        await self.async_request_on()
                 except Exception as exception:
                     self.log_exception(
                         self.WARNING,
