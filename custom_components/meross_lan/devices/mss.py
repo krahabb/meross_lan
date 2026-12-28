@@ -1,11 +1,12 @@
 from bisect import insort_right
 from datetime import datetime, timedelta
+from functools import cached_property
 from typing import TYPE_CHECKING, override
 
 from homeassistant.util import dt as dt_util
 
 from .. import const as mlc
-from ..merossclient.device.handler import NamespaceHandler
+from ..merossclient.device.handler import MappingParser, NamespaceHandler
 from ..merossclient.protocol import const as mc, namespaces as mn
 from ..sensor import SensorParser
 
@@ -167,47 +168,36 @@ class ElectricitySensor(SensorParser.RestoreEntity, SensorParser):
         self.update_native_value(0)
 
 
-class ElectricityXSensor(ElectricitySensor):
+class ElectricityXParser(MappingParser):
 
-    if TYPE_CHECKING:
+    class SensorParser(SensorParser):
+        """Opportunistic override to keep existing unique_id(s) while
+        we're migrating these entities entity_key/translation_key to the
+        new (current) parametric model: entity_key=f"{ns.slug}__{key_value}"."""
 
-        class Args(ElectricitySensor.Args):
-            pass
-
-    class MConsumeSensor(SensorParser):
-        if TYPE_CHECKING:
-            parent: Final[Device]  # type: ignore[override]
-
-        def __init__(self, *args, **kwargs):
-            SensorParser.__init__(self, *args, **kwargs)
-            # TODO: in 6.x.x we should generalize this mechanism to any ns/device
-            try:
-                nh: "ConsumptionHNamespaceHandler" = self.parent.ns_handlers[
-                    mn.Appliance_Control_ConsumptionH
-                ]  # type: ignore
-                nh.need_polling(self.index)
-            except KeyError:
-                pass
-
+        @cached_property
         @override
-        def update_device_value(self, device_value: int | float, /):
-            if SensorParser.update_device_value(self, device_value):
-                # We'll use this event to trigger an update of the related
-                # ConsumptionHSensor. We'll so ensure  ConsumptionH sensors in em06
-                # are effectively instantiated since their list cannot be inferred
-                # by any other means for these devices.
-                try:
-                    nh: "ConsumptionHNamespaceHandler" = self.parent.ns_handlers[
-                        mn.Appliance_Control_ConsumptionH
-                    ]  # type: ignore
-                    nh.need_polling(self.index)
-                except KeyError:
-                    # we expect ConsumptionH ns handler to be registered when ElextricityX
-                    # is used since they go hand in hand. However, better be safe than sorry
-                    pass
-                return True
+        def unique_id(self) -> str | None:
+            return f"{self.parent.id}_{self.index.slug}_{self.key_value}"  # LEGACY
 
-    ENTITY_DEFS = ElectricitySensor.ENTITY_DEFS | {
+    __ENERGYPARSER_DEF = SensorParser.DEF(
+        device_class=SensorParser.DeviceClass.ENERGY,
+        state_class=SensorParser.StateClass.TOTAL_INCREASING,
+    )
+
+    _INIT_parser_defs = {
+        mc.KEY_POWER: SensorParser.DEF(
+            device_class=SensorParser.DeviceClass.POWER,
+            state_class=SensorParser.StateClass.MEASUREMENT,
+            suggested_display_precision=1,
+            device_scale=1000,
+        ),
+        mc.KEY_CURRENT: SensorParser.DEF(
+            device_class=SensorParser.DeviceClass.CURRENT,
+            state_class=SensorParser.StateClass.MEASUREMENT,
+            suggested_display_precision=1,
+            device_scale=1000,
+        ),
         mc.KEY_VOLTAGE: SensorParser.DEF(
             device_class=SensorParser.DeviceClass.VOLTAGE,
             state_class=SensorParser.StateClass.MEASUREMENT,
@@ -218,15 +208,35 @@ class ElectricityXSensor(ElectricitySensor):
             device_class=SensorParser.DeviceClass.POWER_FACTOR,
             state_class=SensorParser.StateClass.MEASUREMENT,
             suggested_display_precision=2,
-            device_scale=1,
         ),
-        mc.KEY_MCONSUME: MConsumeSensor.DEF(
-            device_class=SensorParser.DeviceClass.ENERGY,
-            state_class=SensorParser.StateClass.TOTAL_INCREASING,  # quick patch for #621 (will be fixed in v6.x.x)
-            suggested_display_precision=0,
-            device_scale=1,
-        ),
+        # emXXp line of devices exposes different counters for consumed/generated energy
+        # (see _INIT_optional_parser_defs) while the legacy emXX line only exposes
+        # mConsume with net energy across the line so it could also decrease.
+        # meross_lan doesn't actually handle this correctly, just tags the entity as
+        # 'TOTAL_INCREASING' while it should be 'TOTAL' (#TODO)
+        mc.KEY_MCONSUME: __ENERGYPARSER_DEF,
     }
+
+    # These are newly added data points in emXXp
+    __ENERGYPARSER_DEF_DISABLED = SensorParser.DEF(
+        device_class=SensorParser.DeviceClass.ENERGY,
+        state_class=SensorParser.StateClass.TOTAL_INCREASING,
+        entity_registry_enabled_default=False,
+    )
+    _INIT_optional_parser_defs = {
+        mc.KEY_TODAY: __ENERGYPARSER_DEF_DISABLED,
+        mc.KEY_TODAYX: __ENERGYPARSER_DEF_DISABLED,
+        mc.KEY_WEEK: __ENERGYPARSER_DEF_DISABLED,
+        mc.KEY_WEEKX: __ENERGYPARSER_DEF_DISABLED,
+        mc.KEY_MCONSUMEX: __ENERGYPARSER_DEF_DISABLED,
+    }
+
+    def __call__(self, payload: "mt.JsonMapping"):
+        if not payload[mc.KEY_VOLTAGE]:
+            # Discard emXXp 'corrupted' data after device reboot (#777)
+            # This is actually a small lame fix hoping for the best. We'll see.
+            return
+        return MappingParser.__call__(self, payload)
 
 
 class ConsumptionHSensor(SensorParser):

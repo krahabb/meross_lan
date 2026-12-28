@@ -407,7 +407,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
             ".devices.mss.ElectricitySensor"
         ),
         mn.Appliance_Control_ElectricityX: NamespaceHandler.Factory(
-            ".devices.mss.ElectricityXSensor"
+            ".devices.mss.ElectricityXParser"
         ),
         mn.Appliance_Control_ConsumptionConfig: FACTORY_IGNORE,
         mn.Appliance_Control_ConsumptionH: NamespaceHandler.Factory(

@@ -72,8 +72,23 @@
             "energy_estimate": {
                 "name": "Consumo giornaliero stimato"
             },
-            "mconsume": {
+            "appliance_control_electricityx-today": {
+                "name": "Consumo giornaliero"
+            },
+            "appliance_control_electricityx-todayx": {
+                "name": "Generazione giornaliera"
+            },
+            "appliance_control_electricityx-week": {
+                "name": "Consumo settimanale"
+            },
+            "appliance_control_electricityx-weekx": {
+                "name": "Generazione settimanale"
+            },
+            "appliance_control_electricityx-mconsume": {
                 "name": "Consumo mensile"
+            },
+            "appliance_control_electricityx-mconsumex": {
+                "name": "Generazione mensile"
             },
             "overheat_currenttemp": {
                 "name": "Temperatura esterna"

@@ -72,8 +72,23 @@
             "energy_estimate": {
                 "name": "Estimated daily consumption"
             },
-            "mconsume": {
-                "name": "Monthly consumption"
+            "appliance_control_electricityx-today": {
+                "name": "Dzienne zużycie"
+            },
+            "appliance_control_electricityx-todayx": {
+                "name": "Dzienne wytwarzanie"
+            },
+            "appliance_control_electricityx-week": {
+                "name": "Tygodniowe zużycie"
+            },
+            "appliance_control_electricityx-weekx": {
+                "name": "Tygodniowe wytwarzanie"
+            },
+            "appliance_control_electricityx-mconsume": {
+                "name": "Miesięczne zużycie"
+            },
+            "appliance_control_electricityx-mconsumex": {
+                "name": "Miesięczne wytwarzanie"
             },
             "overheat_currenttemp": {
                 "name": "External temperature"

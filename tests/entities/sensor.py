@@ -54,13 +54,9 @@ class EntityTest(EntityComponentTest):
             ),
         ],
         mn.Appliance_Control_ElectricityX: [
-            # There's an issue in removing 'ElectricityXSensor' when
-            # the code in '_async_test_entities' should remove
-            # this class from 'expected_entities'
-            mss.ElectricityXSensor,
             *(
                 _entity_def.type  # type: ignore
-                for _entity_def in mss.ElectricityXSensor.ENTITY_DEFS.values()
+                for _entity_def in mss.ElectricityXParser._INIT_parser_defs.values()
             ),
         ],
         mn.Appliance_Control_FilterMaintenance: [FilterMaintenanceSensor],

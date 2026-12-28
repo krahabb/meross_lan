@@ -72,8 +72,23 @@
             "energy_estimate": {
                 "name": "Odhad dennej spotreby"
             },
-            "mconsume": {
+            "appliance_control_electricityx-today": {
+                "name": "Denná spotreba"
+            },
+            "appliance_control_electricityx-todayx": {
+                "name": "Denná výroba"
+            },
+            "appliance_control_electricityx-week": {
+                "name": "Týždenná spotreba"
+            },
+            "appliance_control_electricityx-weekx": {
+                "name": "Týždenná výroba"
+            },
+            "appliance_control_electricityx-mconsume": {
                 "name": "Mesačná spotreba"
+            },
+            "appliance_control_electricityx-mconsumex": {
+                "name": "Mesačná výroba"
             },
             "overheat_currenttemp": {
                 "name": "Externá teplota"

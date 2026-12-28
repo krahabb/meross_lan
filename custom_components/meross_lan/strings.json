@@ -191,8 +191,23 @@
             "energy_estimate": {
                 "name": "Estimated daily consumption"
             },
-            "mconsume": {
+            "appliance_control_electricityx-today": {
+                "name": "Daily consumption"
+            },
+            "appliance_control_electricityx-todayx": {
+                "name": "Daily generation"
+            },
+            "appliance_control_electricityx-week": {
+                "name": "Weekly consumption"
+            },
+            "appliance_control_electricityx-weekx": {
+                "name": "Weekly generation"
+            },
+            "appliance_control_electricityx-mconsume": {
                 "name": "Monthly consumption"
+            },
+            "appliance_control_electricityx-mconsumex": {
+                "name": "Monthly generation"
             }
         },
         "switch": {

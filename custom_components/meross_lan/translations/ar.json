@@ -95,8 +95,23 @@
             "energy_estimate": {
                 "name": "الاستهلاك اليومي المقدّر"
             },
-            "mconsume": {
+            "appliance_control_electricityx-today": {
+                "name": "الاستهلاك اليومي"
+            },
+            "appliance_control_electricityx-todayx": {
+                "name": "التوليد اليومي"
+            },
+            "appliance_control_electricityx-week": {
+                "name": "الاستهلاك الأسبوعي"
+            },
+            "appliance_control_electricityx-weekx": {
+                "name": "التوليد الأسبوعي"
+            },
+            "appliance_control_electricityx-mconsume": {
                 "name": "الاستهلاك الشهري"
+            },
+            "appliance_control_electricityx-mconsumex": {
+                "name": "التوليد الشهري"
             },
             "overheat_currenttemp": {
                 "name": "الحرارة الخارجية"
