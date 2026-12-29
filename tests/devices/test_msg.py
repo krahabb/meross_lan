@@ -9,21 +9,16 @@ import pytest
 from custom_components.meross_lan.devices.garagedoor import GarageDoor
 from custom_components.meross_lan.merossclient.exceptions import MerossProtocolError
 from custom_components.meross_lan.merossclient.protocol import const as mc
-import emulator
 
-from tests import const as tc, helpers
-
-TRACE = "U01234567890123456789012345678910-Kpippo-msg100.json.txt"
+from tests import helpers
 
 
 @pytest.mark.parametrize("opening", [False, True])
 async def test_failed_request_during_transition(request, hass, opening):
     """A rejected follow-up command must not stop tracking the first movement."""
-    device = emulator.build_emulator(
-        tc.EMULATOR_TRACES_PATH + TRACE, key=tc.MOCK_KEY, uuid=tc.MOCK_DEVICE_UUID
-    )
-    device.descriptor.digest[mc.KEY_GARAGEDOOR][0][mc.KEY_OPEN] = int(not opening)
-    async with helpers.DeviceContext(request, hass, device, auto_poll=True) as ctx:
+    ctx = helpers.DeviceContext(request, hass, "msg100", auto_poll=True)
+    ctx.emulator.descriptor.digest[mc.KEY_GARAGEDOOR][0][mc.KEY_OPEN] = int(not opening)
+    async with ctx:
         door = next(
             e for e in ctx.device.entities.values() if isinstance(e, GarageDoor)
         )
