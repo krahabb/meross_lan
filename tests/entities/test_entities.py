@@ -46,7 +46,6 @@ HUB_SUBDEVICES_ENTITIES = {None: {None: []}}
 for entity_domain in (
     "binary_sensor",
     "button",
-    "calendar",
     "climate",
     "cover",
     "fan",
@@ -228,7 +227,16 @@ async def test_entities(
                 device = device_context.device
                 assert device.descriptor.is_hub == ishub
                 await _async_test_entities(
-                    device.entities_iterable, expected, unexpected, unavailable
+                    device.entities_iterable,
+                    expected,
+                    unexpected,
+                    unavailable,
+                    [
+                        entity
+                        for subdevice in device.subdevices.values()
+                        if not subdevice.is_connected
+                        for entity in subdevice.entities_iterable  # type: ignore
+                    ],
                 )
 
                 entities_snapshot = {
@@ -280,7 +288,9 @@ async def _async_test_entities(
     expected: "MerossEntityTypesList",
     unexpected: list[str],
     unavailable: list[str],
+    offline: "list[Entity]",
 ):
+    """offline: the entities of the offline hub subdevices (not tested)."""
     for entity in entities:
 
         entity_class = entity.__class__
@@ -297,13 +307,17 @@ async def _async_test_entities(
         entity_component_test = COMPONENTS_TESTS[entity.PLATFORM]
         assert isinstance(entity, entity_component_test.ENTITY_TYPE)
 
-        # This will ensure the entity is 'available' as per an online device
-        await entity_component_test.async_test_each_callback(entity)
+        if entity not in offline:
+            # This will ensure the entity is 'available' as per an online device
+            await entity_component_test.async_test_each_callback(entity)
 
         if entity_class in expected:
             expected.remove(entity_class)
         else:
             unexpected.append(entity.logtag)
+
+        if entity in offline:
+            continue
 
         state = EntityComponentTest.get_hass_state(entity_id)
         if state:

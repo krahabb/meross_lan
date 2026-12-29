@@ -10,6 +10,7 @@ from custom_components.meross_lan.merossclient.protocol.namespaces import (
     hub as mn_h,
     thermostat as mn_t,
 )
+from custom_components.meross_lan.helpers.schedule import ScheduleSyncSensor
 from custom_components.meross_lan.sensor import (
     EnumParser,
     FilterMaintenanceSensor,
@@ -31,11 +32,13 @@ class EntityTest(EntityComponentTest):
     DIGEST_ENTITIES = {
         mc.KEY_THERMOSTAT: {
             mc.KEY_MODE: [
-                SensorParser
-            ],  # additional (disabled) current temperature sensor
+                SensorParser,  # additional (disabled) current temperature sensor
+                ScheduleSyncSensor,  # schedule helper sync
+            ],
             mc.KEY_MODEB: [
-                SensorParser
-            ],  # additional (disabled) current temperature sensor
+                SensorParser,  # additional (disabled) current temperature sensor
+                ScheduleSyncSensor,  # schedule helper sync
+            ],
         },
     }
 
@@ -76,6 +79,7 @@ class EntityTest(EntityComponentTest):
             EnumParser,
             SensorParser,  # additional (disabled) current temperature sensor
             SensorParser,  # additional (disabled) current humidity sensor
+            ScheduleSyncSensor,  # schedule helper sync
         ],
         mn_t.Appliance_Control_Thermostat_Frost: [EnumParser],  # warning sensor
         mn_t.Appliance_Control_Thermostat_Overheat: [
@@ -109,11 +113,15 @@ class EntityTest(EntityComponentTest):
             ]
         },
         mc.TYPE_MTS100: {
-            None: [SensorParser]  # additional (disabled) current temperature sensor
+            None: [
+                SensorParser,  # additional (disabled) current temperature sensor
+                ScheduleSyncSensor,  # schedule helper sync
+            ]
         },
         mc.TYPE_MTS150: {
             None: [
                 SensorParser,  # additional (disabled) current temperature sensor
+                ScheduleSyncSensor,  # schedule helper sync
                 SensorParser,  # motor position
                 SensorParser,  # motor start count
                 SensorParser,  # motor total path
