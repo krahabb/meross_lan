@@ -133,7 +133,7 @@ class BaseDevice(device.PhysicalDevice):
     def on_connect(self):
         super().on_connect()
         for entity in (
-            _entity for _entity in self.entities_iterable if not _entity.available
+            _entity for _entity in self._entities_connect() if not _entity.available
         ):
             entity.set_available()
 
@@ -146,6 +146,10 @@ class BaseDevice(device.PhysicalDevice):
             entity.set_unavailable()
 
     # interface: self
+    def _entities_connect(self) -> "Iterable[Entity]":
+        """The entities made available when this device connects."""
+        return self.entities_iterable
+
     # device_registry = NotImplemented
     # device_entry = NotImplemented
     # device_info = NotImplemented
@@ -1535,7 +1539,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
         """This is a scheduled task that runs every now and then when the device is connected
         to check the device time configuration and state.
         -> Checks device current timestamp (epoch) is aligned to HA. This is especially important
-        for devices with 'Consumption' or schedules (calendar entities) in order to align device
+        for devices with 'Consumption' or (thermostat) schedules in order to align device
         local time to what is expected in HA.
         -> Checks the device timezone has the same utc offset as HA local timezone.
         -> Checks if the device timezone transition times are still correctly set."""
@@ -1597,7 +1601,7 @@ class Device(ConfigEntryManager, BaseDevice, device.Device):
                         )
         # Verifies the device timezone has the same utc offset as HA local timezone.
         # This is expecially sensible when the device has 'Consumption' or
-        # schedules (calendar entities) in order to align device local time to
+        # (thermostat) schedules in order to align device local time to
         # what is expected in HA.
         ha_now = dt_util.now()
         if ha_now.utcoffset() == ha_now.astimezone(self.tz).utcoffset():

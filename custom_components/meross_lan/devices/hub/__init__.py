@@ -152,6 +152,17 @@ class Hub(mld.Device):
             )
 
     @override
+    def _entities_connect(self):
+        # the entities linked to a subdevice follow its online state (see
+        # SubDevice._parse_online)
+        subdevices = {id(s.device_info) for s in self.subdevices.values()}
+        return (
+            entity
+            for entity in self.entities_iterable
+            if id(entity.device_info) not in subdevices
+        )
+
+    @override
     def get_device_entry_info(self, index_value: str, /):
         if not index_value:
             # Either a non parser entity or a parser entity with no indexing (i.e. unique for the device)
@@ -550,10 +561,8 @@ class SubDevice(mld.BaseDevice, device.SubDevice, device.NamespaceParser):
         """Parses the 'online' status of the subdevice and updates subdevice connection state
         and entities availability accordingly. Returns True if the subdevice is online, False otherwise.
         """
-        # Availability for entities is managed also at Hub connect/disconnect.
-        # Here we only forward availability when we suppose it's needed.
-        # At hub connection every entity is made available (but state is not flushed until a
-        # message is received for that entity) while at hub disconnection every entity is made unavailable.
+        # The subdevice entities are made available here only (see Hub._entities_connect)
+        # while at hub disconnection every entity is made unavailable.
         if payload[mc.KEY_STATUS] == mc.STATUS_ONLINE:
             if not self.is_connected:
                 self.on_connect()
